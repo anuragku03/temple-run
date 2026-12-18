@@ -1,0 +1,3506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Temple Runner: Relic Dash — 3D Endless Runner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --glass-bg: rgba(14, 18, 22, 0.64);
+      --glass-border: rgba(245, 197, 66, 0.3);
+      --gold: #f5c542;
+      --gold-deep: #d48c1c;
+      --emerald: #34d399;
+      --cyan: #38bdf8;
+      --danger: #f87171;
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1a241e;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      color: var(--text-main);
+      touch-action: none;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    /* HUD */
+    #hud {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 20;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud.hidden {
+      opacity: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    .hud-left, .hud-right {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hud-right {
+      align-items: flex-end;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .stat-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      letter-spacing: 0.02em;
+    }
+
+    .stat-label {
+      font-size: 0.66rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .stat-val {
+      font-variant-numeric: tabular-nums;
+      font-size: 1.08rem;
+      color: #fff;
+    }
+
+    .coin-diamond {
+      width: 14px;
+      height: 14px;
+      transform: rotate(45deg);
+      background: linear-gradient(135deg, #fff7b2 0%, #f5c542 50%, #b45309 100%);
+      border: 1.5px solid #fef08a;
+      box-shadow: 0 0 8px rgba(245, 197, 66, 0.75);
+      flex-shrink: 0;
+      border-radius: 2px;
+    }
+
+    .speed-badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 800;
+      color: #fde68a;
+      letter-spacing: 0.04em;
+    }
+
+    .biome-badge {
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.09em;
+      color: #a7f3d0;
+    }
+
+    .icon-btn {
+      pointer-events: auto;
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      cursor: pointer;
+      transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+      font-size: 1.05rem;
+    }
+
+    .icon-btn:hover {
+      transform: translateY(-1px);
+      background: rgba(30, 41, 59, 0.85);
+      border-color: rgba(245, 197, 66, 0.65);
+    }
+
+    .icon-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Authentic Temple Run Coin Power Meter (Left Side) */
+    #meter-wrap {
+      position: fixed;
+      left: 18px;
+      top: 108px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 21;
+      pointer-events: none;
+    }
+
+    #meter-wrap.hidden {
+      display: none;
+    }
+
+    #btn-boost {
+      pointer-events: auto;
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 30, 0.72);
+      color: #94a3b8;
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: default;
+      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    #btn-boost.ready {
+      cursor: pointer;
+      color: #fef08a;
+      border-color: #facc15;
+      background: radial-gradient(circle, rgba(245, 158, 11, 0.55), rgba(120, 53, 15, 0.85));
+      box-shadow: 0 0 22px rgba(250, 204, 21, 0.75);
+      animation: pulseBoost 1s infinite alternate;
+    }
+
+    #btn-boost.ready:hover {
+      transform: scale(1.08);
+    }
+
+    .meter-track {
+      width: 14px;
+      height: 112px;
+      border-radius: 99px;
+      background: rgba(10, 14, 18, 0.72);
+      border: 1.5px solid rgba(245, 197, 66, 0.35);
+      padding: 2px;
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+
+    #meter-fill {
+      width: 100%;
+      height: 0%;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #fef08a 0%, #f59e0b 65%, #ea580c 100%);
+      transition: height 0.18s ease;
+    }
+
+    .meter-hint {
+      font-size: 0.62rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #fde68a;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    @keyframes pulseBoost {
+      from { transform: scale(1); box-shadow: 0 0 14px rgba(250, 204, 21, 0.6); }
+      to { transform: scale(1.07); box-shadow: 0 0 26px rgba(250, 204, 21, 0.95); }
+    }
+
+    /* Power-up timers (Right side below controls) */
+    #powerup-hud {
+      position: fixed;
+      top: 66px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .pu-pill {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 6px 12px;
+      border-radius: 12px;
+      min-width: 158px;
+      animation: popIn 0.22s ease;
+    }
+
+    .pu-icon {
+      font-size: 1.05rem;
+      line-height: 1;
+    }
+
+    .pu-info {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .pu-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .pu-bar-bg {
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+    }
+
+    .pu-bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      transition: width 0.08s linear;
+    }
+
+    /* Turn, Biome, Stumble & Countdown banners */
+    #turn-prompt {
+      position: fixed;
+      top: 21%;
+      left: 50%;
+      transform: translateX(-50%) scale(0.9);
+      padding: 10px 24px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.95rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #fef08a;
+      border: 2px solid rgba(250, 204, 21, 0.85);
+      background: rgba(24, 14, 4, 0.78);
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.55);
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+
+    #turn-prompt.visible {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    #biome-toast {
+      position: fixed;
+      top: 13%;
+      left: 50%;
+      transform: translateX(-50%) translateY(-10px);
+      padding: 9px 22px;
+      border-radius: 999px;
+      font-family: 'Cinzel', serif;
+      font-weight: 700;
+      font-size: 0.92rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fff;
+      z-index: 24;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.38s ease, transform 0.38s ease;
+    }
+
+    #biome-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #stumble-warn {
+      position: fixed;
+      bottom: 48px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(153, 27, 27, 0.82);
+      border: 1px solid rgba(248, 113, 113, 0.7);
+      color: #fecaca;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      z-index: 24;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #stumble-warn.visible {
+      opacity: 1;
+    }
+
+    #countdown-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 32;
+      pointer-events: none;
+      background: rgba(8, 12, 16, 0.32);
+    }
+
+    #countdown-overlay.hidden {
+      display: none;
+    }
+
+    #countdown-num {
+      font-family: 'Cinzel', serif;
+      font-size: 5.5rem;
+      font-weight: 900;
+      color: #fef08a;
+      text-shadow: 0 6px 32px rgba(245, 158, 11, 0.75);
+    }
+
+    /* Fullscreen Overlays */
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      z-index: 30;
+      background: radial-gradient(circle at 50% 40%, rgba(12, 18, 16, 0.16), rgba(6, 10, 12, 0.66));
+      transition: opacity 0.25s ease;
+    }
+
+    /* Position start menu slightly lower/sleeker so the 3D explorer & temple bridge shine behind it */
+    #start-overlay {
+      align-items: flex-end;
+      padding-bottom: max(22px, 4vh);
+      background: linear-gradient(180deg, rgba(8, 14, 14, 0.18) 0%, rgba(8, 12, 14, 0.28) 52%, rgba(6, 10, 12, 0.82) 100%);
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .panel {
+      width: 100%;
+      max-width: 450px;
+      border-radius: 22px;
+      padding: 24px 22px;
+      text-align: center;
+      position: relative;
+      max-height: 92vh;
+      overflow-y: auto;
+    }
+
+    .panel-wide {
+      max-width: 550px;
+    }
+
+    .game-title {
+      font-family: 'Cinzel', serif;
+      font-weight: 900;
+      font-size: clamp(1.85rem, 5vw, 2.55rem);
+      line-height: 1.06;
+      letter-spacing: 0.06em;
+      background: linear-gradient(180deg, #fff7d6 0%, #f5c542 52%, #c97a16 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 12px rgba(212, 140, 28, 0.42));
+      margin-bottom: 4px;
+    }
+
+    .game-subtitle {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .summary-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .summary-box {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+      padding: 9px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .summary-box .big {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 14px;
+      border: none;
+      background: linear-gradient(135deg, #f5c542 0%, #d97706 100%);
+      color: #1c1204;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(217, 119, 6, 0.45);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.06);
+      box-shadow: 0 12px 28px rgba(217, 119, 6, 0.56);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-secondary {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 215, 130, 0.34);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.03em;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(245, 197, 66, 0.68);
+      transform: translateY(-1px);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .controls-hint {
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    .key-chip {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-weight: 700;
+      font-size: 0.68rem;
+      margin-bottom: 3px;
+    }
+
+    .new-record-badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #fde047, #f59e0b);
+      color: #1c1204;
+      font-weight: 800;
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
+    }
+
+    .new-record-badge.hidden {
+      display: none;
+    }
+
+    /* Shop Modal */
+    .shop-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .shop-title {
+      font-family: 'Cinzel', serif;
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #fde68a;
+    }
+
+    .shop-section-label {
+      text-align: left;
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-weight: 700;
+      margin: 12px 0 8px;
+    }
+
+    .skin-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+      gap: 8px;
+    }
+
+    .skin-card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1.5px solid rgba(255, 255, 255, 0.13);
+      border-radius: 13px;
+      padding: 10px 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .skin-card:hover {
+      transform: translateY(-2px);
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .skin-card.equipped {
+      border-color: var(--gold);
+      background: rgba(245, 197, 66, 0.16);
+      box-shadow: 0 0 14px rgba(245, 197, 66, 0.3);
+    }
+
+    .skin-swatch {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.48);
+      box-shadow: inset 0 -4px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    .skin-name {
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    .skin-price {
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: #fde68a;
+    }
+
+    .upgrade-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .upgrade-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 13px;
+      padding: 10px 12px;
+      text-align: left;
+    }
+
+    .upgrade-info h4 {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 2px;
+    }
+
+    .upgrade-info p {
+      font-size: 0.73rem;
+      color: var(--text-muted);
+    }
+
+    .pips {
+      display: flex;
+      gap: 4px;
+      margin-top: 5px;
+    }
+
+    .pip {
+      width: 14px;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    .pip.filled {
+      background: var(--gold);
+      box-shadow: 0 0 6px rgba(245, 197, 66, 0.65);
+    }
+
+    .upgrade-btn {
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid rgba(245, 197, 66, 0.45);
+      background: rgba(245, 197, 66, 0.18);
+      color: #fde68a;
+      font-weight: 800;
+      font-size: 0.78rem;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .upgrade-btn:hover:not(:disabled) {
+      background: rgba(245, 197, 66, 0.34);
+      transform: translateY(-1px);
+    }
+
+    .upgrade-btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    #shop-feedback {
+      min-height: 18px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #6ee7b7;
+      margin-bottom: 8px;
+    }
+
+    #touch-hint {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.62);
+      pointer-events: none;
+      z-index: 18;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    #touch-hint.hidden {
+      display: none;
+    }
+
+    /* Sleek On-Screen Controls Pad (works with mouse clicks & touch) */
+    #onscreen-controls {
+      position: fixed;
+      bottom: 18px;
+      left: 0;
+      right: 0;
+      padding: 0 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 22;
+    }
+
+    #onscreen-controls.hidden {
+      display: none;
+    }
+
+    .ctrl-cluster {
+      display: flex;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .ctrl-cluster-vert {
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .ctrl-pad-btn {
+      pointer-events: auto;
+      width: 54px;
+      height: 54px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(245, 197, 66, 0.38);
+      background: rgba(14, 18, 22, 0.56);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fef3c7;
+      font-size: 1.25rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+      transition: transform 0.1s ease, background 0.12s ease, border-color 0.12s ease;
+    }
+
+    .ctrl-pad-btn:hover {
+      background: rgba(245, 197, 66, 0.24);
+      border-color: rgba(245, 197, 66, 0.8);
+    }
+
+    .ctrl-pad-btn:active, .ctrl-pad-btn.active {
+      transform: scale(0.92);
+      background: rgba(245, 197, 66, 0.42);
+    }
+
+    #flash-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 26;
+      opacity: 0;
+      background: radial-gradient(circle, rgba(255, 90, 40, 0.18), rgba(220, 38, 38, 0.7));
+      transition: opacity 0.18s ease-out;
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translateX(12px) scale(0.94); }
+      to { opacity: 1; transform: translateX(0) scale(1); }
+    }
+
+    @media (max-width: 560px) {
+      #hud { padding: 10px 12px; }
+      .stat-pill { padding: 5px 11px; font-size: 0.86rem; }
+      .stat-val { font-size: 0.96rem; }
+      .panel { padding: 18px 15px; }
+      .controls-hint { grid-template-columns: 1fr; gap: 6px; }
+      #meter-wrap { left: 10px; top: 96px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container" tabindex="0"></div>
+  <div id="flash-overlay"></div>
+
+  <!-- Live HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div class="hud-row">
+        <div class="stat-pill glass">
+          <span class="stat-label">Score</span>
+          <span class="stat-val" id="hud-score">0</span>
+        </div>
+        <div class="stat-pill glass">
+          <span class="coin-diamond"></span>
+          <span class="stat-val" id="hud-coins">0</span>
+        </div>
+      </div>
+      <div class="hud-row">
+        <div class="speed-badge glass" id="hud-speed">1.0x</div>
+        <div class="biome-badge glass" id="hud-biome">Ancient Jungle</div>
+      </div>
+    </div>
+    <div class="hud-right">
+      <div class="hud-row">
+        <button class="icon-btn glass" id="btn-mute" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+        <button class="icon-btn glass" id="btn-pause" title="Pause Game" aria-label="Pause Game">⏸</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Authentic Temple Run Coin Power Meter -->
+  <div id="meter-wrap" class="hidden">
+    <button id="btn-boost" title="Relic Boost (Press E or Shift when full)" aria-label="Activate Relic Boost">⚡</button>
+    <div class="meter-track"><div id="meter-fill"></div></div>
+    <div class="meter-hint" id="meter-label">0%</div>
+  </div>
+
+  <!-- Active Power-Up Timers -->
+  <div id="powerup-hud"></div>
+
+  <!-- T-Junction Turn Prompt, Biome Toast, Stumble Warning & Countdown -->
+  <div id="turn-prompt">◀ TURN LEFT OR RIGHT ▶</div>
+  <div id="biome-toast" class="glass">ANCIENT JUNGLE TEMPLE</div>
+  <div id="stumble-warn">⚠ DEMON MONKEYS CLOSING IN!</div>
+  <div id="countdown-overlay" class="hidden"><div id="countdown-num">3</div></div>
+  <div id="touch-hint" class="hidden">WASD / Arrows / Swipe &bull; E / Shift for Boost</div>
+
+  <!-- On-Screen Controls Pad -->
+  <div id="onscreen-controls" class="hidden">
+    <div class="ctrl-cluster">
+      <button class="ctrl-pad-btn" id="pad-left" aria-label="Move Left" title="Left (A / ◀)">◀</button>
+      <button class="ctrl-pad-btn" id="pad-right" aria-label="Move Right" title="Right (D / ▶)">▶</button>
+    </div>
+    <div class="ctrl-cluster ctrl-cluster-vert">
+      <button class="ctrl-pad-btn" id="pad-jump" aria-label="Jump" title="Jump (W / ▲ / Space)">▲</button>
+      <button class="ctrl-pad-btn" id="pad-slide" aria-label="Slide Down" title="Slide (S / ▼)">▼</button>
+    </div>
+  </div>
+
+  <!-- Start Menu Overlay -->
+  <div id="start-overlay" class="overlay">
+    <div class="panel glass">
+      <h1 class="game-title">TEMPLE RUNNER</h1>
+      <div class="game-subtitle">Relic Dash &bull; 3D Endless Runner</div>
+
+      <div class="summary-strip">
+        <div class="summary-box">
+          <span class="stat-label">Best Score</span>
+          <span class="big" id="menu-highscore">0</span>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Vault Coins</span>
+          <span class="big"><span class="coin-diamond"></span><span id="menu-coins">0</span></span>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-play">Play Now</button>
+      <div class="btn-row">
+        <button class="btn-secondary" id="btn-open-shop">Shop &amp; Upgrades</button>
+        <button class="btn-secondary" id="btn-menu-mute">Sound: ON</button>
+      </div>
+
+      <div class="controls-hint">
+        <div>
+          <div class="key-chip">A / D / ◀ ▶</div>
+          <div>Lanes &amp; 90° Turns</div>
+        </div>
+        <div>
+          <div class="key-chip">W / ▲ / Space</div>
+          <div>Jump Roots &amp; Gaps</div>
+        </div>
+        <div>
+          <div class="key-chip">S / ▼ &bull; E</div>
+          <div>Slide &amp; Relic Boost</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="overlay hidden">
+    <div class="panel glass">
+      <h2 class="game-title" style="font-size: 1.9rem; margin-bottom: 14px;">PAUSED</h2>
+      <button class="btn-primary" id="btn-resume">Resume Run</button>
+      <div class="btn-row">
+        <button class="btn-secondary" id="btn-pause-restart">Restart</button>
+        <button class="btn-secondary" id="btn-pause-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay hidden">
+    <div class="panel glass">
+      <div id="new-record-badge" class="new-record-badge hidden">★ New High Score ★</div>
+      <h2 class="game-title" style="font-size: 1.95rem; margin-bottom: 4px;">RUN ENDED</h2>
+      <div class="game-subtitle" id="gameover-reason" style="margin-bottom: 16px;">Claimed by the Temple</div>
+
+      <div class="summary-strip">
+        <div class="summary-box">
+          <span class="stat-label">Final Score</span>
+          <span class="big" id="go-score">0</span>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Coins Collected</span>
+          <span class="big"><span class="coin-diamond"></span><span id="go-coins">0</span></span>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Best Score</span>
+          <span class="big" id="go-highscore">0</span>
+        </div>
+        <div class="summary-box">
+          <span class="stat-label">Biome Reached</span>
+          <span class="big" id="go-biome" style="font-size: 0.95rem;">Jungle</span>
+        </div>
+      </div>
+
+      <button class="btn-primary" id="btn-play-again">Play Again</button>
+      <div class="btn-row">
+        <button class="btn-secondary" id="btn-go-shop">Shop &amp; Upgrades</button>
+        <button class="btn-secondary" id="btn-go-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shop & Upgrades Overlay -->
+  <div id="shop-overlay" class="overlay hidden">
+    <div class="panel panel-wide glass">
+      <div class="shop-header">
+        <div class="shop-title">TEMPLE SHOP</div>
+        <div class="stat-pill glass" style="padding: 5px 12px;">
+          <span class="coin-diamond"></span>
+          <span class="stat-val" id="shop-coins">0</span>
+        </div>
+      </div>
+
+      <div id="shop-feedback"></div>
+
+      <div class="shop-section-label">Explorer Skins</div>
+      <div class="skin-grid" id="shop-skins"></div>
+
+      <div class="shop-section-label">Power-Up Upgrades</div>
+      <div class="upgrade-list" id="shop-upgrades"></div>
+
+      <button class="btn-primary" id="btn-close-shop">Back</button>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // =========================================================================
+    // PERSISTENCE (Safe localStorage wrapper)
+    // =========================================================================
+    const STORAGE_KEY = 'temple_runner_relic_dash_v2';
+
+    const SKINS = [
+      { id: 'classic', name: 'Explorer', price: 0, tunic: 0xd4a36a, pants: 0x364938, hat: 0x5c381c, accent: 0xd97706, swatch: 'linear-gradient(135deg,#e0b074,#5c381c)' },
+      { id: 'jade', name: 'Jungle Jade', price: 60, tunic: 0x10b981, pants: 0x1e3a3a, hat: 0x064e3b, accent: 0xfde047, swatch: 'linear-gradient(135deg,#34d399,#064e3b)' },
+      { id: 'crimson', name: 'Crimson', price: 120, tunic: 0xdc2626, pants: 0x27272a, hat: 0x450a0a, accent: 0xf59e0b, swatch: 'linear-gradient(135deg,#ef4444,#7f1d1d)' },
+      { id: 'pharaoh', name: 'Gold Relic', price: 220, tunic: 0xf59e0b, pants: 0x1e293b, hat: 0x78350f, accent: 0x38bdf8, swatch: 'linear-gradient(135deg,#fde047,#b45309)' },
+      { id: 'frost', name: 'Frost Guard', price: 320, tunic: 0x38bdf8, pants: 0x1e3a5f, hat: 0x0f172a, accent: 0xe0f2fe, swatch: 'linear-gradient(135deg,#7dd3fc,#0369a1)' }
+    ];
+
+    const DEFAULT_SAVE = {
+      highScore: 0,
+      totalCoins: 0,
+      unlockedSkins: ['classic'],
+      equippedSkin: 'classic',
+      magnetLevel: 1,
+      shieldLevel: 1,
+      muted: false
+    };
+
+    function loadSave() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('temple_runner_relic_dash_v1');
+        if (!raw) return Object.assign({}, DEFAULT_SAVE, { unlockedSkins: ['classic'] });
+        const parsed = JSON.parse(raw);
+        return {
+          highScore: Number(parsed.highScore) || 0,
+          totalCoins: Number(parsed.totalCoins) || 0,
+          unlockedSkins: Array.isArray(parsed.unlockedSkins) ? parsed.unlockedSkins : ['classic'],
+          equippedSkin: parsed.equippedSkin || 'classic',
+          magnetLevel: Math.min(5, Math.max(1, Number(parsed.magnetLevel) || 1)),
+          shieldLevel: Math.min(5, Math.max(1, Number(parsed.shieldLevel) || 1)),
+          muted: Boolean(parsed.muted)
+        };
+      } catch (e) {
+        return Object.assign({}, DEFAULT_SAVE, { unlockedSkins: ['classic'] });
+      }
+    }
+
+    function writeSave(data) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) { /* Ignore sandbox storage restrictions */ }
+    }
+
+    const saveData = loadSave();
+
+    // =========================================================================
+    // PROCEDURAL HIGH-DETAIL CANVAS TEXTURES (Authentic Temple Stone & Bark)
+    // =========================================================================
+    function createFlagstoneTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Base warm weathered stone
+      ctx.fillStyle = '#8b8370';
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Subtle stone grain noise
+      for (let i = 0; i < 4800; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const v = 110 + Math.floor(Math.random() * 55);
+        ctx.fillStyle = `rgba(${v}, ${v - 6}, ${v - 18}, 0.25)`;
+        ctx.fillRect(x, y, 3, 3);
+      }
+
+      // Flagstone brick rows
+      const rows = 8;
+      const rowH = 512 / rows;
+      ctx.strokeStyle = 'rgba(32, 28, 22, 0.72)';
+      ctx.lineWidth = 4;
+      for (let r = 0; r < rows; r++) {
+        const y = r * rowH;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+
+        const cols = 4;
+        const offset = (r % 2) * 64;
+        for (let col = 0; col <= cols; col++) {
+          const x = (col * 128 + offset) % 512;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + rowH);
+          ctx.stroke();
+          // Slight tile color variation
+          ctx.fillStyle = (r + col) % 2 === 0 ? 'rgba(255,245,220,0.06)' : 'rgba(20,18,14,0.07)';
+          ctx.fillRect(x + 3, y + 3, 122, rowH - 6);
+        }
+      }
+
+      // Iconic carved temple spiral medallions down the center & edges
+      ctx.strokeStyle = 'rgba(42, 36, 26, 0.55)';
+      ctx.lineWidth = 3;
+      [128, 384].forEach(cy => {
+        ctx.beginPath();
+        ctx.arc(256, cy, 34, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(256, cy, 20, 0, Math.PI * 2);
+        ctx.stroke();
+      });
+
+      // Mossy edge patches (left and right margins of bridge)
+      for (let i = 0; i < 95; i++) {
+        const isLeft = i % 2 === 0;
+        const x = isLeft ? Math.random() * 58 : 512 - Math.random() * 58;
+        const y = Math.random() * 512;
+        const rad = 5 + Math.random() * 14;
+        ctx.fillStyle = `rgba(${78 + Math.random() * 35}, ${118 + Math.random() * 45}, ${42 + Math.random() * 25}, 0.36)`;
+        ctx.beginPath();
+        ctx.arc(x, y, rad, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 2);
+      return tex;
+    }
+
+    function createCarvedWallTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#7c7565';
+      ctx.fillRect(0, 0, 256, 256);
+
+      for (let i = 0; i < 1800; i++) {
+        const v = 95 + Math.floor(Math.random() * 55);
+        ctx.fillStyle = `rgba(${v},${v - 5},${v - 14},0.28)`;
+        ctx.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+      }
+
+      // Carved Aztec/temple horizontal bands & bevel blocks
+      ctx.strokeStyle = 'rgba(28, 24, 18, 0.72)';
+      ctx.lineWidth = 4;
+      for (let y = 0; y < 256; y += 32) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(256, y);
+        ctx.stroke();
+        const off = (y / 32) % 2 === 0 ? 0 : 32;
+        for (let x = off; x < 256; x += 64) {
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x, y + 32);
+          ctx.stroke();
+        }
+      }
+
+      // Decorative carved rune strip
+      ctx.strokeStyle = 'rgba(245, 197, 66, 0.32)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(12, 108, 232, 40);
+      for (let x = 24; x < 232; x += 28) {
+        ctx.strokeRect(x, 118, 16, 20);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createBarkTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#4e3422';
+      ctx.fillRect(0, 0, 256, 256);
+
+      for (let i = 0; i < 120; i++) {
+        const x = Math.random() * 256;
+        const w = 2 + Math.random() * 6;
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(34, 20, 12, 0.55)' : 'rgba(110, 76, 48, 0.4)';
+        ctx.fillRect(x, 0, w, 256);
+      }
+      // Subtle mossy streaks on roots
+      for (let i = 0; i < 35; i++) {
+        ctx.fillStyle = 'rgba(72, 118, 45, 0.35)';
+        ctx.beginPath();
+        ctx.arc(Math.random() * 256, Math.random() * 256, 6 + Math.random() * 12, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    }
+
+    function createSkyGradientTexture(topHex, midHex, botHex) {
+      const c = document.createElement('canvas');
+      c.width = 32;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0.0, topHex);
+      g.addColorStop(0.48, midHex);
+      g.addColorStop(0.76, botHex);
+      g.addColorStop(1.0, botHex);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 32, 256);
+      const tex = new THREE.CanvasTexture(c);
+      return tex;
+    }
+
+    function createFlagstoneBumpTexture() {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#c8c8c8';
+      ctx.fillRect(0, 0, 512, 512);
+      const rows = 8, rowH = 512 / rows;
+      ctx.strokeStyle = '#181818';
+      ctx.lineWidth = 6;
+      for (let r = 0; r < rows; r++) {
+        const y = r * rowH;
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+        const off = (r % 2) * 64;
+        for (let col = 0; col <= 4; col++) {
+          const x = (col * 128 + off) % 512;
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + rowH); ctx.stroke();
+        }
+      }
+      ctx.strokeStyle = '#222222';
+      ctx.lineWidth = 4;
+      [128, 384].forEach(cy => {
+        ctx.beginPath(); ctx.arc(256, cy, 34, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(256, cy, 20, 0, Math.PI * 2); ctx.stroke();
+      });
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 2);
+      return tex;
+    }
+
+    function createGlowSpriteTexture(innerColor, midColor, outerColor) {
+      const c = document.createElement('canvas');
+      c.width = 128;
+      c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+      g.addColorStop(0, innerColor);
+      g.addColorStop(0.32, midColor);
+      g.addColorStop(0.7, outerColor);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 128, 128);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const flagstoneTex = createFlagstoneTexture();
+    const flagstoneBump = createFlagstoneBumpTexture();
+    const carvedWallTex = createCarvedWallTexture();
+    const barkTex = createBarkTexture();
+    const sunGlowTex = createGlowSpriteTexture('rgba(255,252,224,1)', 'rgba(255,204,102,0.72)', 'rgba(255,120,40,0.18)');
+    const fireGlowTex = createGlowSpriteTexture('rgba(255,248,196,0.95)', 'rgba(255,140,30,0.55)', 'rgba(255,60,10,0)');
+
+    // =========================================================================
+    // WEB AUDIO API SOUND ENGINE (With Tribal Drum Pulse & Monkey Screech)
+    // =========================================================================
+    class SoundEngine {
+      constructor() {
+        this.ctx = null;
+        this.muted = saveData.muted;
+        this.coinCombo = 0;
+        this.lastCoinTime = 0;
+        this.drumBeat = 0;
+      }
+
+      unlock() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume().catch(() => {});
+        }
+      }
+
+      setMuted(m) {
+        this.muted = m;
+        saveData.muted = m;
+        writeSave(saveData);
+      }
+
+      playTone(freq, endFreq, duration, type = 'sine', volume = 0.14, delay = 0) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (endFreq !== freq) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), now + duration);
+        }
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(volume, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playNoise(duration, filterFreq, volume = 0.12) {
+        if (this.muted || !this.ctx) return;
+        const now = this.ctx.currentTime;
+        const bufferSize = Math.floor(this.ctx.sampleRate * duration);
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.42));
+        }
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(filterFreq, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+
+      coin(value = 1) {
+        const now = performance.now();
+        if (now - this.lastCoinTime < 460) {
+          this.coinCombo = Math.min(12, this.coinCombo + 1);
+        } else {
+          this.coinCombo = 0;
+        }
+        this.lastCoinTime = now;
+        const base = (760 + value * 90) + this.coinCombo * 48;
+        this.playTone(base, base * 1.28, 0.1, 'triangle', 0.13);
+        this.playTone(base * 1.5, base * 1.5, 0.08, 'sine', 0.075, 0.04);
+      }
+
+      jump() {
+        this.playTone(185, 510, 0.15, 'sine', 0.13);
+        this.playNoise(0.11, 920, 0.055);
+      }
+
+      slide() {
+        this.playTone(250, 88, 0.22, 'triangle', 0.1);
+        this.playNoise(0.24, 380, 0.11);
+      }
+
+      laneSwitch() {
+        this.playTone(310, 460, 0.055, 'sine', 0.065);
+      }
+
+      turn90() {
+        this.playTone(220, 640, 0.22, 'triangle', 0.14);
+        this.playNoise(0.2, 740, 0.09);
+      }
+
+      powerUp() {
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => {
+          this.playTone(f, f * 1.03, 0.15, 'triangle', 0.11, idx * 0.05);
+        });
+      }
+
+      boostRoar() {
+        this.playTone(140, 680, 0.42, 'sawtooth', 0.12);
+        this.playNoise(0.45, 1100, 0.12);
+      }
+
+      monkeyScreech() {
+        this.playTone(460, 210, 0.22, 'sawtooth', 0.09);
+        this.playTone(540, 180, 0.18, 'square', 0.06, 0.08);
+      }
+
+      stumble() {
+        this.playTone(170, 75, 0.2, 'sawtooth', 0.15);
+        this.playNoise(0.18, 300, 0.14);
+        this.monkeyScreech();
+      }
+
+      shieldBreak() {
+        this.playTone(620, 140, 0.28, 'sawtooth', 0.14);
+        this.playNoise(0.24, 1500, 0.14);
+      }
+
+      crash() {
+        this.playTone(130, 32, 0.44, 'sawtooth', 0.2);
+        this.playNoise(0.38, 220, 0.22);
+      }
+
+      countdownBeep(final = false) {
+        this.playTone(final ? 880 : 520, final ? 1040 : 520, final ? 0.22 : 0.12, 'triangle', 0.13);
+      }
+
+      tribalPulse() {
+        // Subtle authentic Temple Run bongo/taiko rhythm
+        const pattern = [110, 0, 145, 95, 110, 155, 0, 130];
+        const freq = pattern[this.drumBeat % pattern.length];
+        this.drumBeat++;
+        if (freq > 0) {
+          this.playTone(freq, freq * 0.55, 0.09, 'sine', 0.055);
+        }
+      }
+    }
+
+    const sound = new SoundEngine();
+
+    // =========================================================================
+    // BIOMES CONFIGURATION (Authentic Warm Temple Sunset -> Lava -> Frozen)
+    // =========================================================================
+    const BIOMES = [
+      {
+        name: 'Ancient Jungle Temple',
+        short: 'Ancient Jungle',
+        skyTex: createSkyGradientTexture('#16385c', '#e66c37', '#ffd185'),
+        sky: new THREE.Color(0xe68a4e),
+        fog: new THREE.Color(0xd69b6c),
+        fogDensity: 0.0088,
+        sun: new THREE.Color(0xffe2a8),
+        hemiSky: new THREE.Color(0xffcfa0),
+        hemiGround: new THREE.Color(0x24422c),
+        stone: new THREE.Color(0xd6cab0),
+        trim: new THREE.Color(0x5e7844),
+        pillar: new THREE.Color(0xb5a88f),
+        torch: new THREE.Color(0xff9824),
+        cloud: new THREE.Color(0xfff1dc),
+        badgeColor: '#a7f3d0'
+      },
+      {
+        name: 'Lava Cavern',
+        short: 'Lava Cavern',
+        skyTex: createSkyGradientTexture('#1a0706', '#6b1d12', '#d94816'),
+        sky: new THREE.Color(0x4a130b),
+        fog: new THREE.Color(0x52170d),
+        fogDensity: 0.0145,
+        sun: new THREE.Color(0xff8c42),
+        hemiSky: new THREE.Color(0xff6b35),
+        hemiGround: new THREE.Color(0x300a06),
+        stone: new THREE.Color(0x615254),
+        trim: new THREE.Color(0xb83318),
+        pillar: new THREE.Color(0x4a3d3f),
+        torch: new THREE.Color(0xff4500),
+        cloud: new THREE.Color(0x8a301e),
+        badgeColor: '#fca5a5'
+      },
+      {
+        name: 'Frozen Ruin',
+        short: 'Frozen Ruin',
+        skyTex: createSkyGradientTexture('#0f2a47', '#3b7ea1', '#bfe6f5'),
+        sky: new THREE.Color(0x6cb4d4),
+        fog: new THREE.Color(0x8ecae6),
+        fogDensity: 0.0125,
+        sun: new THREE.Color(0xe0f7ff),
+        hemiSky: new THREE.Color(0xbbe6ff),
+        hemiGround: new THREE.Color(0x203a52),
+        stone: new THREE.Color(0xb8d0e0),
+        trim: new THREE.Color(0x38bdf8),
+        pillar: new THREE.Color(0x8ca9bf),
+        torch: new THREE.Color(0x5eead4),
+        cloud: new THREE.Color(0xe0f2fe),
+        badgeColor: '#bae6fd'
+      }
+    ];
+
+    // =========================================================================
+    // CONSTANTS & GAME STATE
+    // =========================================================================
+    const LANE_X = [-2.35, 0, 2.35];
+    const SEGMENT_LEN = 12;
+    const POOL_SIZE = 20;
+    const BASE_SPEED = 23;
+    const MAX_SPEED = 58;
+    const GRAVITY = -48;
+    const JUMP_VEL = 17.2;
+    const METER_MAX_COINS = 35;
+
+    const state = {
+      mode: 'menu', // 'menu' | 'playing' | 'paused' | 'countdown' | 'gameover'
+      returnOverlay: 'start-overlay',
+      score: 0,
+      distance: 0,
+      runCoins: 0,
+      meterCoins: 0,
+      speed: BASE_SPEED,
+      speedMult: 1.0,
+      biomeIndex: 0,
+      nextTurnScore: 500,
+
+      // Player physics & input buffers
+      lane: 1,
+      playerX: 0,
+      playerY: 0,
+      vy: 0,
+      isJumping: false,
+      isSliding: false,
+      slideTimer: 0,
+      slideGraceTimer: 0,
+      slidePending: false,
+      slideHeld: false,
+      slideDustTimer: 0,
+      coyoteTimer: 0,
+      jumpBufferTimer: 0,
+      turnBufferDir: 0,
+      turnBufferTimer: 0,
+      runCycle: 0,
+      invulnTimer: 0,
+      drumTimer: 0,
+      crashFall: false,
+
+      // Stumble & Demon Monkey Chasers
+      stumbleTimer: 0, // > 0 means monkeys are right on your heels!
+      chaserDist: 3.4,
+      chaserTargetDist: 14.5,
+
+      // 90-degree Turn mechanics
+      turnSegment: null,
+      turnPromptActive: false,
+      turnAnimTimer: 0,
+      turnAnimDir: 0,
+
+      // Power-ups & Relic Boost
+      magnetTimer: 0,
+      magnetMax: 8,
+      shieldTimer: 0,
+      shieldMax: 10,
+      multTimer: 0,
+      multMax: 10,
+      boostTimer: 0,
+      boostMax: 4.5,
+
+      // Camera juice
+      shakeTimer: 0,
+      shakeIntensity: 0,
+      camX: 0,
+      camY: 5.2,
+      menuAngle: 0
+    };
+
+    // =========================================================================
+    // THREE.JS SCENE SETUP (Sky Dome, Sun, Mist Clouds, Shadows)
+    // =========================================================================
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = BIOMES[0].sky.clone();
+    scene.fog = new THREE.FogExp2(BIOMES[0].fog.getHex(), BIOMES[0].fogDensity);
+
+    const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 260);
+    camera.position.set(0, 5.2, 8.8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    container.appendChild(renderer.domElement);
+
+    // Apply crisp anisotropic filtering so distant temple flagstones stay razor-sharp
+    const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+    [flagstoneTex, carvedWallTex, barkTex].forEach(t => {
+      t.anisotropy = Math.min(8, maxAniso);
+      t.needsUpdate = true;
+    });
+
+    // Sky Dome with Horizon Gradient
+    const skyMat = new THREE.MeshBasicMaterial({ map: BIOMES[0].skyTex, side: THREE.BackSide, fog: false });
+    const skyDome = new THREE.Mesh(new THREE.SphereGeometry(180, 20, 16), skyMat);
+    scene.add(skyDome);
+
+    // Radiant Golden Sun + Atmospheric Halo Sprite
+    const sunSprite = new THREE.Sprite(
+      new THREE.SpriteMaterial({ map: sunGlowTex, color: 0xfff3cc, blending: THREE.AdditiveBlending, transparent: true, fog: false, depthWrite: false })
+    );
+    sunSprite.scale.set(62, 62, 1);
+    sunSprite.position.set(16, 34, -135);
+    scene.add(sunSprite);
+
+    // Lighting
+    const hemiLight = new THREE.HemisphereLight(BIOMES[0].hemiSky.getHex(), BIOMES[0].hemiGround.getHex(), 0.95);
+    scene.add(hemiLight);
+
+    const dirLight = new THREE.DirectionalLight(BIOMES[0].sun.getHex(), 1.15);
+    dirLight.position.set(18, 32, 16);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    dirLight.shadow.bias = -0.0005;
+    dirLight.shadow.camera.near = 2;
+    dirLight.shadow.camera.far = 95;
+
+    // Subtle rim backlight so the explorer pops sharply against the temple bridge
+    const rimLight = new THREE.DirectionalLight(0xfff1cc, 0.55);
+    rimLight.position.set(-10, 12, -16);
+    scene.add(rimLight);
+    const dCam = 24;
+    dirLight.shadow.camera.left = -dCam;
+    dirLight.shadow.camera.right = dCam;
+    dirLight.shadow.camera.top = dCam;
+    dirLight.shadow.camera.bottom = -dCam;
+    scene.add(dirLight);
+
+    const playerTorch = new THREE.PointLight(BIOMES[0].torch.getHex(), 1.35, 24, 1.5);
+    playerTorch.position.set(0, 3.2, -1);
+    scene.add(playerTorch);
+
+    // Shared Textured Dynamic Materials
+    const matStone = new THREE.MeshStandardMaterial({ map: flagstoneTex, bumpMap: flagstoneBump, bumpScale: 0.14, color: BIOMES[0].stone.clone(), roughness: 0.82, metalness: 0.06 });
+    const matTrim = new THREE.MeshStandardMaterial({ map: carvedWallTex, bumpMap: carvedWallTex, bumpScale: 0.1, color: BIOMES[0].trim.clone(), roughness: 0.78, metalness: 0.09 });
+    const matPillar = new THREE.MeshStandardMaterial({ map: carvedWallTex, bumpMap: carvedWallTex, bumpScale: 0.12, color: BIOMES[0].pillar.clone(), roughness: 0.84, metalness: 0.08 });
+    const torchGlowMat = new THREE.SpriteMaterial({ map: fireGlowTex, color: 0xffaa33, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false });
+    const matBark = new THREE.MeshStandardMaterial({ map: barkTex, color: 0x9c7b5c, roughness: 0.92 });
+    const matLeaf = new THREE.MeshStandardMaterial({ color: 0x3b7a3e, roughness: 0.85, flatShading: true });
+    const matGrass = new THREE.MeshStandardMaterial({ color: 0x7cb342, roughness: 0.85, flatShading: true });
+    const matTorchFlame = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+    const matCloud = new THREE.MeshBasicMaterial({ color: BIOMES[0].cloud.clone(), transparent: true, opacity: 0.36 });
+
+    // Authentic Diamond Coins (Gold = 1, Red Ruby = 2, Blue Sapphire = 3)
+    const matCoinGold = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, metalness: 0.78, roughness: 0.22 });
+    const matCoinRed = new THREE.MeshStandardMaterial({ color: 0xf43f5e, emissive: 0x881337, metalness: 0.72, roughness: 0.22 });
+    const matCoinBlue = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x075985, metalness: 0.78, roughness: 0.2 });
+
+    const matFireCore = new THREE.MeshBasicMaterial({ color: 0xfff08a });
+    const matFireOuter = new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.85 });
+    const matDangerStripe = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x92400e, roughness: 0.35 });
+
+    const matMagnet = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, metalness: 0.5, roughness: 0.2 });
+    const matShield = new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x047857, metalness: 0.5, roughness: 0.2 });
+    const matMult = new THREE.MeshStandardMaterial({ color: 0xc084fc, emissive: 0x6b21a8, metalness: 0.5, roughness: 0.2 });
+
+    // World Pivot Group (smooth 90° turns)
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // Floating Abyss Mist Clouds beneath the suspended temple bridge
+    const mistClouds = [];
+    const cloudGeo = new THREE.DodecahedronGeometry(9, 1);
+    for (let i = 0; i < 18; i++) {
+      const m = new THREE.Mesh(cloudGeo, matCloud);
+      m.scale.set(2.4 + Math.random() * 1.8, 0.45 + Math.random() * 0.25, 1.8 + Math.random() * 1.5);
+      const side = (i % 2 === 0 ? -1 : 1) * (10 + Math.random() * 24);
+      m.position.set(side, -8 - Math.random() * 7, -i * 12 + 10);
+      scene.add(m);
+      mistClouds.push(m);
+    }
+
+    // =========================================================================
+    // REFINED ARTICULATED EXPLORER CHARACTER (With Scarf, Boots & Knees)
+    // =========================================================================
+    const playerMaterials = {
+      tunic: new THREE.MeshStandardMaterial({ color: 0xd4a36a, roughness: 0.68, flatShading: true }),
+      pants: new THREE.MeshStandardMaterial({ color: 0x364938, roughness: 0.78, flatShading: true }),
+      hat: new THREE.MeshStandardMaterial({ color: 0x5c381c, roughness: 0.72, flatShading: true }),
+      accent: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.45, flatShading: true }),
+      skin: new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.58, flatShading: true }),
+      boot: new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.85, flatShading: true })
+    };
+
+    function applySkin(skinId) {
+      const skin = SKINS.find(s => s.id === skinId) || SKINS[0];
+      playerMaterials.tunic.color.setHex(skin.tunic);
+      playerMaterials.pants.color.setHex(skin.pants);
+      playerMaterials.hat.color.setHex(skin.hat);
+      playerMaterials.accent.color.setHex(skin.accent);
+    }
+    applySkin(saveData.equippedSkin);
+
+    function createExplorer() {
+      const root = new THREE.Group();
+      const bodyPivot = new THREE.Group();
+      root.add(bodyPivot);
+
+      // Torso (slightly tapered athletic runner silhouette)
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.78, 0.34), playerMaterials.tunic);
+      torso.position.y = 1.24;
+      torso.castShadow = true;
+      bodyPivot.add(torso);
+
+      // Explorer belt + satchel strap
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.13, 0.38), playerMaterials.accent);
+      belt.position.y = 0.88;
+      bodyPivot.add(belt);
+
+      // Backpack + glowing stolen Golden Idol peeking out!
+      const pack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.5, 0.22), playerMaterials.hat);
+      pack.position.set(0, 1.26, 0.25);
+      pack.castShadow = true;
+      bodyPivot.add(pack);
+
+      const idol = new THREE.Mesh(new THREE.OctahedronGeometry(0.14, 0), matCoinGold);
+      idol.position.set(0, 1.58, 0.25);
+      bodyPivot.add(idol);
+
+      // Fluttering adventure scarf tail
+      const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.08, 0.55), playerMaterials.accent);
+      scarf.position.set(0.12, 1.56, 0.36);
+      bodyPivot.add(scarf);
+
+      // Head + Fedora Explorer Hat
+      const headGroup = new THREE.Group();
+      headGroup.position.set(0, 1.84, 0);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), playerMaterials.skin);
+      head.castShadow = true;
+      headGroup.add(head);
+
+      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.46, 0.05, 10), playerMaterials.hat);
+      brim.position.y = 0.2;
+      headGroup.add(brim);
+
+      const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 0.22, 10), playerMaterials.hat);
+      crown.position.y = 0.32;
+      headGroup.add(crown);
+
+      const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.285, 0.285, 0.055, 10), playerMaterials.accent);
+      hatBand.position.y = 0.24;
+      headGroup.add(hatBand);
+      bodyPivot.add(headGroup);
+
+      // Articulated Arms
+      const armGeo = new THREE.BoxGeometry(0.17, 0.62, 0.17);
+      const leftArm = new THREE.Group();
+      leftArm.position.set(-0.41, 1.54, 0);
+      const leftArmMesh = new THREE.Mesh(armGeo, playerMaterials.tunic);
+      leftArmMesh.position.y = -0.24;
+      leftArmMesh.castShadow = true;
+      leftArm.add(leftArmMesh);
+      bodyPivot.add(leftArm);
+
+      const rightArm = new THREE.Group();
+      rightArm.position.set(0.41, 1.54, 0);
+      const rightArmMesh = new THREE.Mesh(armGeo, playerMaterials.tunic);
+      rightArmMesh.position.y = -0.24;
+      rightArmMesh.castShadow = true;
+      rightArm.add(rightArmMesh);
+      bodyPivot.add(rightArm);
+
+      // Articulated Legs with Boots
+      function makeLeg(xOff) {
+        const hip = new THREE.Group();
+        hip.position.set(xOff, 0.82, 0);
+        const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.44, 0.21), playerMaterials.pants);
+        thigh.position.y = -0.2;
+        thigh.castShadow = true;
+        hip.add(thigh);
+
+        const knee = new THREE.Group();
+        knee.position.set(0, -0.42, 0);
+        const shin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.36, 0.18), playerMaterials.boot);
+        shin.position.y = -0.18;
+        shin.castShadow = true;
+        knee.add(shin);
+        hip.add(knee);
+        hip.userData = { knee };
+        return hip;
+      }
+
+      const leftLeg = makeLeg(-0.17);
+      const rightLeg = makeLeg(0.17);
+      bodyPivot.add(leftLeg, rightLeg);
+
+      // Ground contact shadow disc (helps judge jump height cleanly!)
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(0.62, 16),
+        new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.04;
+      scene.add(shadowDisc);
+
+      // Shield & Magnet & Boost Auras
+      const shieldAura = new THREE.Mesh(
+        new THREE.SphereGeometry(1.28, 16, 12),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.26, wireframe: true })
+      );
+      shieldAura.position.y = 1.12;
+      shieldAura.visible = false;
+      root.add(shieldAura);
+
+      const magnetAura = new THREE.Mesh(
+        new THREE.TorusGeometry(1.05, 0.05, 8, 24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 })
+      );
+      magnetAura.rotation.x = Math.PI / 2;
+      magnetAura.position.y = 1.05;
+      magnetAura.visible = false;
+      root.add(magnetAura);
+
+      const boostAura = new THREE.Mesh(
+        new THREE.ConeGeometry(1.15, 2.6, 12, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+      );
+      boostAura.rotation.x = Math.PI / 2;
+      boostAura.position.set(0, 1.1, 0.4);
+      boostAura.visible = false;
+      root.add(boostAura);
+
+      root.userData = { bodyPivot, headGroup, leftArm, rightArm, leftLeg, rightLeg, scarf, idol, shadowDisc, shieldAura, magnetAura, boostAura };
+      return root;
+    }
+
+    const player = createExplorer();
+    scene.add(player);
+
+    // =========================================================================
+    // PACK OF 3 EVIL DEMON MONKEYS (Authentic Temple Run Chasers!)
+    // =========================================================================
+    function createDemonMonkey(scale = 1.0) {
+      const m = new THREE.Group();
+      const furMat = new THREE.MeshStandardMaterial({ color: 0x16141a, roughness: 0.92, flatShading: true });
+      const maskMat = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.7, flatShading: true });
+      const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+
+      const torso = new THREE.Mesh(new THREE.DodecahedronGeometry(0.68, 0), furMat);
+      torso.position.y = 1.05;
+      torso.scale.set(1.05, 1.15, 0.9);
+      m.add(torso);
+
+      // Hunched demon head with bone skull mask & glowing red eyes
+      const head = new THREE.Mesh(new THREE.OctahedronGeometry(0.44, 0), furMat);
+      head.position.set(0, 1.75, -0.25);
+      m.add(head);
+
+      const faceMask = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.38, 0.14), maskMat);
+      faceMask.position.set(0, 1.72, -0.58);
+      m.add(faceMask);
+
+      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), eyeMat);
+      eyeL.position.set(-0.13, 1.78, -0.66);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.13;
+      m.add(eyeL, eyeR);
+
+      const armGeo = new THREE.BoxGeometry(0.24, 1.1, 0.24);
+      const armL = new THREE.Mesh(armGeo, furMat);
+      armL.position.set(-0.74, 1.2, -0.22);
+      const armR = armL.clone();
+      armR.position.x = 0.74;
+      m.add(armL, armR);
+
+      m.scale.setScalar(scale);
+      m.userData = { armL, armR };
+      return m;
+    }
+
+    const chaserPack = new THREE.Group();
+    const monkeyCenter = createDemonMonkey(1.18);
+    const monkeyLeft = createDemonMonkey(0.9);
+    monkeyLeft.position.set(-1.55, 0, 0.85);
+    const monkeyRight = createDemonMonkey(0.9);
+    monkeyRight.position.set(1.55, 0, 0.85);
+    chaserPack.add(monkeyCenter, monkeyLeft, monkeyRight);
+    scene.add(chaserPack);
+
+    // =========================================================================
+    // PARTICLE SYSTEM (Object-Pooled Dust, Gold Sparkles, Fire, Crash Shatter)
+    // =========================================================================
+    const PARTICLE_POOL = [];
+    const particleGeo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+    for (let i = 0; i < 110; i++) {
+      const m = new THREE.Mesh(particleGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1 }));
+      m.visible = false;
+      scene.add(m);
+      PARTICLE_POOL.push({ mesh: m, active: false, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.5, gravity: -12 });
+    }
+
+    function spawnParticles(x, y, z, colorHex, count = 10, speed = 5, gravity = -14) {
+      let spawned = 0;
+      for (let i = 0; i < PARTICLE_POOL.length && spawned < count; i++) {
+        const p = PARTICLE_POOL[i];
+        if (!p.active) {
+          p.active = true;
+          p.mesh.visible = true;
+          p.mesh.position.set(x, y, z);
+          p.mesh.material.color.setHex(colorHex);
+          p.mesh.material.opacity = 1;
+          p.mesh.scale.setScalar(0.7 + Math.random() * 0.9);
+          p.vx = (Math.random() - 0.5) * speed * 2;
+          p.vy = Math.random() * speed + 1.5;
+          p.vz = (Math.random() - 0.5) * speed * 2;
+          p.life = 0.34 + Math.random() * 0.34;
+          p.maxLife = p.life;
+          p.gravity = gravity;
+          spawned++;
+        }
+      }
+    }
+
+    function updateParticles(dt) {
+      for (let i = 0; i < PARTICLE_POOL.length; i++) {
+        const p = PARTICLE_POOL[i];
+        if (!p.active) continue;
+        p.life -= dt;
+        if (p.life <= 0) {
+          p.active = false;
+          p.mesh.visible = false;
+          continue;
+        }
+        p.vy += p.gravity * dt;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.mesh.rotation.x += dt * 7;
+        p.mesh.rotation.y += dt * 5;
+        const ratio = p.life / p.maxLife;
+        p.mesh.material.opacity = ratio;
+        p.mesh.scale.setScalar(ratio * 1.1);
+      }
+    }
+
+    // =========================================================================
+    // TRACK SEGMENTS, LUSH JUNGLE PROPS, OBSTACLES, DIAMOND COINS & POWER-UPS
+    // =========================================================================
+    // Authentic Temple Run beveled diamond coin geometry
+    const coinGeo = new THREE.OctahedronGeometry(0.4, 0);
+    coinGeo.scale(0.95, 1.1, 0.28);
+
+    const segments = [];
+    let nextSegmentZ = 0;
+    let segmentsSpawnedCount = 0;
+    let lastHadGap = false;
+
+    function createJungleTree() {
+      const g = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.55, 7.5, 6), matBark);
+      trunk.position.y = 3.75;
+      g.add(trunk);
+      const canopy1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), matLeaf);
+      canopy1.position.set(0, 7.6, 0);
+      canopy1.scale.set(1.3, 0.75, 1.3);
+      const canopy2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.9, 0), matLeaf);
+      canopy2.position.set(1.1, 8.8, 0.4);
+      g.add(canopy1, canopy2);
+      return g;
+    }
+
+    function createGrassTuft(x, z) {
+      const g = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.65, 4), matGrass);
+        blade.position.set((Math.random() - 0.5) * 0.28, 0.3, (Math.random() - 0.5) * 0.28);
+        blade.rotation.z = (Math.random() - 0.5) * 0.45;
+        g.add(blade);
+      }
+      g.position.set(x, 0, z);
+      return g;
+    }
+
+    function createTrackSegment(idx) {
+      const group = new THREE.Group();
+
+      // Main carved flagstone bridge deck
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.2, SEGMENT_LEN), matStone);
+      deck.position.y = -0.6;
+      deck.receiveShadow = true;
+      group.add(deck);
+
+      // Bridge underside stone arch supports
+      const support = new THREE.Mesh(new THREE.BoxGeometry(7.2, 5.5, 1.6), matPillar);
+      support.position.set(0, -3.8, 0);
+      group.add(support);
+
+      // Left & Right carved stone parapets with crenellation blocks
+      const wallL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.95, SEGMENT_LEN), matTrim);
+      wallL.position.set(-4.22, 0.35, 0);
+      wallL.receiveShadow = true;
+      const wallR = wallL.clone();
+      wallR.position.x = 4.22;
+      group.add(wallL, wallR);
+
+      // Grass tufts along bridge edges (like actual Temple Run 2!)
+      const grassGroup = new THREE.Group();
+      grassGroup.add(createGrassTuft(-3.65, -3.2), createGrassTuft(3.65, 2.4), createGrassTuft(-3.6, 3.8));
+      group.add(grassGroup);
+
+      // Decorative temple columns + flickering torches
+      const colL = new THREE.Mesh(new THREE.BoxGeometry(0.85, 3.2, 0.85), matPillar);
+      colL.position.set(-4.45, 1.45, 0);
+      const colR = colL.clone();
+      colR.position.x = 4.45;
+      group.add(colL, colR);
+
+      const flameL = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), matTorchFlame);
+      flameL.position.set(-4.45, 3.3, 0);
+      const flameR = flameL.clone();
+      flameR.position.x = 4.45;
+      const glowL = new THREE.Sprite(torchGlowMat);
+      glowL.position.set(-4.45, 3.38, 0);
+      glowL.scale.set(2.4, 2.4, 1);
+      const glowR = new THREE.Sprite(torchGlowMat);
+      glowR.position.set(4.45, 3.38, 0);
+      glowR.scale.set(2.4, 2.4, 1);
+      group.add(flameL, flameR, glowL, glowR);
+
+      // Occasional grand overhead temple gateway with hanging jungle vines!
+      const grandGate = new THREE.Group();
+      const gateL = new THREE.Mesh(new THREE.BoxGeometry(1.3, 7.4, 1.5), matPillar);
+      gateL.position.set(-4.85, 3.7, 0);
+      const gateR = gateL.clone();
+      gateR.position.x = 4.85;
+      const gateTop = new THREE.Mesh(new THREE.BoxGeometry(11.6, 1.55, 1.8), matTrim);
+      gateTop.position.set(0, 7.55, 0);
+      const gateCrown = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.9, 1.4), matPillar);
+      gateCrown.position.set(0, 8.65, 0);
+      grandGate.add(gateL, gateR, gateTop, gateCrown);
+      // Hanging vines draped from top beam
+      [-3.1, -1.6, 1.8, 3.2].forEach((vx, vi) => {
+        const vine = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.03, 1.5 + (vi % 2) * 0.7, 5), matLeaf);
+        vine.position.set(vx, 6.2, 0.75);
+        grandGate.add(vine);
+      });
+      grandGate.visible = (idx % 4 === 0);
+      group.add(grandGate);
+
+      // Stepped Ancient Temple Pyramids & Rocky Jungle Crags flanking the abyss
+      const sideProps = new THREE.Group();
+      if (idx % 3 === 0) {
+        const pyr = new THREE.Group();
+        const b1 = new THREE.Mesh(new THREE.BoxGeometry(9.5, 4.5, 9.5), matPillar);
+        const b2 = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.8, 6.8), matPillar);
+        b2.position.y = 4.1;
+        const b3 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.0, 4.2), matTrim);
+        b3.position.y = 7.4;
+        pyr.add(b1, b2, b3);
+        const side = idx % 2 === 0 ? -1 : 1;
+        pyr.position.set(side * (18 + (idx % 2) * 4), -4.5, 0);
+        sideProps.add(pyr);
+      } else {
+        const cragL = new THREE.Mesh(new THREE.DodecahedronGeometry(4.8, 0), matPillar);
+        cragL.scale.set(1.2, 2.2, 1.1);
+        cragL.position.set(-14 - (idx % 3) * 3, -5.5, 0);
+        const cragR = new THREE.Mesh(new THREE.DodecahedronGeometry(4.4, 0), matPillar);
+        cragR.scale.set(1.1, 2.0, 1.2);
+        cragR.position.set(14 + ((idx + 1) % 3) * 3, -5.5, 0);
+        sideProps.add(cragL, cragR);
+      }
+
+      if (idx % 2 === 0) {
+        const treeL = createJungleTree();
+        treeL.position.set(-10.5 - (idx % 3) * 1.5, -2.2, -1);
+        sideProps.add(treeL);
+      } else {
+        const treeR = createJungleTree();
+        treeR.position.set(10.5 + (idx % 3) * 1.5, -2.2, 1);
+        sideProps.add(treeR);
+      }
+      group.add(sideProps);
+
+      // Floor Gap / Broken Bridge sub-group
+      const gapGroup = new THREE.Group();
+      const deckFront = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.2, 3.3), matStone);
+      deckFront.position.set(0, -0.6, 4.35);
+      const deckBack = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.2, 3.3), matStone);
+      deckBack.position.set(0, -0.6, -4.35);
+      // Jagged broken edge slabs
+      for (let k = -2; k <= 2; k++) {
+        const slab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 0.8), matTrim);
+        slab.position.set(k * 1.45, -0.15, 2.55);
+        slab.rotation.x = 0.25 + Math.abs(k) * 0.08;
+        gapGroup.add(slab);
+      }
+      const warnEdge = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.12, 0.28), matDangerStripe);
+      warnEdge.position.set(0, 0.05, 2.85);
+      gapGroup.add(deckFront, deckBack, warnEdge);
+      gapGroup.visible = false;
+      group.add(gapGroup);
+
+      // T-Junction sub-group (Upgrade 1: 90-degree turn with branching corridors!)
+      const turnGroup = new THREE.Group();
+      const leftBranch = new THREE.Mesh(new THREE.BoxGeometry(28, 1.2, 8.2), matStone);
+      leftBranch.position.set(-18, -0.6, 0);
+      const rightBranch = new THREE.Mesh(new THREE.BoxGeometry(28, 1.2, 8.2), matStone);
+      rightBranch.position.set(18, -0.6, 0);
+      const backWall = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4.6, 1.4), matPillar);
+      backWall.position.set(0, 2.2, -4.9);
+      const turnChevron = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.55, 0.25), matDangerStripe);
+      turnChevron.position.set(0, 2.6, -4.1);
+      // Glowing floor guide strip
+      const floorGuide = new THREE.Mesh(new THREE.BoxGeometry(7.4, 0.08, 0.65), matFireCore);
+      floorGuide.position.set(0, 0.04, 1.6);
+      turnGroup.add(leftBranch, rightBranch, backWall, turnChevron, floorGuide);
+      turnGroup.visible = false;
+      group.add(turnGroup);
+
+      const dynamicGroup = new THREE.Group();
+      group.add(dynamicGroup);
+
+      worldGroup.add(group);
+
+      return {
+        group,
+        deck,
+        support,
+        wallL,
+        wallR,
+        grassGroup,
+        flameL,
+        flameR,
+        grandGate,
+        gapGroup,
+        turnGroup,
+        dynamicGroup,
+        z: 0,
+        type: 'normal',
+        obstacles: [],
+        coins: [],
+        powerups: [],
+        turnCompleted: false
+      };
+    }
+
+    // 1) Low Obstacle: Authentic Gnarled Tree Root OR Carved Stone Hurdle (Jump over)
+    function buildLowObstacle(laneIdx, localZ, isTreeRoot) {
+      const g = new THREE.Group();
+      if (isTreeRoot) {
+        const rootLog = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.52, 2.25, 7), matBark);
+        rootLog.rotation.z = Math.PI / 2;
+        rootLog.position.y = 0.45;
+        rootLog.castShadow = true;
+        const knot = new THREE.Mesh(new THREE.DodecahedronGeometry(0.36, 0), matBark);
+        knot.position.set(0.3, 0.72, 0.1);
+        g.add(rootLog, knot);
+      } else {
+        const base = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.98, 0.72), matPillar);
+        base.position.y = 0.49;
+        base.castShadow = true;
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.08, 0.15, 0.76), matDangerStripe);
+        stripe.position.y = 0.92;
+        g.add(base, stripe);
+      }
+      g.position.set(LANE_X[laneIdx], 0, localZ);
+      return { mesh: g, kind: 'low', lane: laneIdx, localZ };
+    }
+
+    // 2) High Obstacle: Authentic Flame-Jet Trap / Carved Stone Arch (Slide under)
+    function buildHighArch(lanes, localZ) {
+      const g = new THREE.Group();
+      const minX = LANE_X[Math.min(...lanes)] - 1.15;
+      const maxX = LANE_X[Math.max(...lanes)] + 1.15;
+      const span = maxX - minX;
+      const centerX = (minX + maxX) * 0.5;
+
+      const postL = new THREE.Mesh(new THREE.BoxGeometry(0.48, 3.4, 0.65), matPillar);
+      postL.position.set(minX, 1.7, 0);
+      const postR = postL.clone();
+      postR.position.x = maxX;
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(span + 0.6, 1.25, 0.76), matTrim);
+      beam.position.set(centerX, 2.25, 0);
+      beam.castShadow = true;
+
+      // Blazing horizontal flame jet underneath the arch (clear height for crisp slide underneath!)
+      const flameOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, span + 0.1, 8), matFireOuter);
+      flameOuter.rotation.z = Math.PI / 2;
+      flameOuter.position.set(centerX, 1.62, 0);
+      const flameCore = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, span, 6), matFireCore);
+      flameCore.rotation.z = Math.PI / 2;
+      flameCore.position.set(centerX, 1.62, 0);
+
+      const fGlow1 = new THREE.Sprite(torchGlowMat);
+      fGlow1.position.set(centerX - span * 0.28, 1.62, 0.25);
+      fGlow1.scale.set(2.2, 1.4, 1);
+      const fGlow2 = new THREE.Sprite(torchGlowMat);
+      fGlow2.position.set(centerX + span * 0.28, 1.62, 0.25);
+      fGlow2.scale.set(2.2, 1.4, 1);
+      g.add(postL, postR, beam, flameOuter, flameCore, fGlow1, fGlow2);
+      g.position.set(0, 0, localZ);
+      return { mesh: g, kind: 'high', lanes, localZ, flameOuter };
+    }
+
+    // 3) Full-Lane Monolith Pillar (Switch lanes)
+    function buildFullPillar(laneIdx, localZ) {
+      const g = new THREE.Group();
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.72, 3.9, 1.38), matPillar);
+      col.position.y = 1.95;
+      col.castShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.38, 1.65), matTrim);
+      cap.position.y = 3.95;
+      const glowBand = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.22, 1.44), matDangerStripe);
+      glowBand.position.y = 1.55;
+      g.add(col, cap, glowBand);
+      g.position.set(LANE_X[laneIdx], 0, localZ);
+      return { mesh: g, kind: 'pillar', lane: laneIdx, localZ };
+    }
+
+    function addCoinLine(seg, laneIdx, count, startZ, stepZ, arcHeight = 0) {
+      // Higher-value Red (2x) and Blue (3x) coins appear as score rises, just like Temple Run!
+      let coinVal = 1;
+      let mat = matCoinGold;
+      if (state.score > 1400 && Math.random() < 0.35) {
+        coinVal = 3;
+        mat = matCoinBlue;
+      } else if (state.score > 450 && Math.random() < 0.4) {
+        coinVal = 2;
+        mat = matCoinRed;
+      }
+
+      for (let i = 0; i < count; i++) {
+        const mesh = new THREE.Mesh(coinGeo, mat);
+        const t = count > 1 ? i / (count - 1) : 0.5;
+        const y = 0.98 + Math.sin(t * Math.PI) * arcHeight;
+        const z = startZ - i * stepZ;
+        mesh.position.set(LANE_X[laneIdx], y, z);
+        seg.dynamicGroup.add(mesh);
+        seg.coins.push({ mesh, collected: false, value: coinVal });
+      }
+    }
+
+    function addPowerUp(seg, laneIdx, localZ) {
+      const types = ['magnet', 'shield', 'mult'];
+      const kind = types[Math.floor(Math.random() * types.length)];
+      const mat = kind === 'magnet' ? matMagnet : kind === 'shield' ? matShield : matMult;
+      const g = new THREE.Group();
+      const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), mat);
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(0.68, 0.06, 8, 18),
+        new THREE.MeshBasicMaterial({ color: mat.color.getHex() })
+      );
+      g.add(core, ring);
+      g.position.set(LANE_X[laneIdx], 1.3, localZ);
+      seg.dynamicGroup.add(g);
+      seg.powerups.push({ mesh: g, kind, collected: false });
+    }
+
+    function clearSegmentDynamic(seg) {
+      while (seg.dynamicGroup.children.length > 0) {
+        seg.dynamicGroup.remove(seg.dynamicGroup.children[0]);
+      }
+      seg.obstacles.length = 0;
+      seg.coins.length = 0;
+      seg.powerups.length = 0;
+      seg.turnCompleted = false;
+    }
+
+    function configureSegment(seg, zPos, isSafe, forceTurn) {
+      clearSegmentDynamic(seg);
+      seg.z = zPos;
+      seg.group.position.set(0, 0, zPos);
+
+      seg.deck.visible = true;
+      seg.support.visible = true;
+      seg.wallL.visible = true;
+      seg.wallR.visible = true;
+      seg.grassGroup.visible = true;
+      seg.gapGroup.visible = false;
+      seg.turnGroup.visible = false;
+      seg.type = 'normal';
+
+      if (forceTurn) {
+        seg.type = 'turn';
+        seg.wallL.visible = false;
+        seg.wallR.visible = false;
+        seg.grassGroup.visible = false;
+        seg.turnGroup.visible = true;
+        lastHadGap = false;
+        return;
+      }
+
+      if (isSafe) {
+        if (segmentsSpawnedCount >= 2) {
+          addCoinLine(seg, 1, 4, 3.2, 2.2, 0);
+        }
+        lastHadGap = false;
+        return;
+      }
+
+      const roll = Math.random();
+      if (roll < 0.22 && !lastHadGap) {
+        // Broken Bridge Gap
+        seg.type = 'gap';
+        seg.deck.visible = false;
+        seg.support.visible = false;
+        seg.grassGroup.visible = false;
+        seg.gapGroup.visible = true;
+        lastHadGap = true;
+        const coinLane = Math.floor(Math.random() * 3);
+        addCoinLine(seg, coinLane, 5, 4.0, 2.0, 2.3);
+      } else if (roll < 0.48) {
+        // Low Obstacles (Tree roots or carved stone barriers)
+        lastHadGap = false;
+        const count = Math.random() < 0.48 ? 2 : 1;
+        const lanes = [0, 1, 2].sort(() => Math.random() - 0.5).slice(0, count);
+        const useRoot = Math.random() < 0.55;
+        lanes.forEach(l => {
+          const ob = buildLowObstacle(l, 0, useRoot);
+          seg.dynamicGroup.add(ob.mesh);
+          seg.obstacles.push(ob);
+        });
+        addCoinLine(seg, lanes[0], 5, 3.6, 1.8, 1.95);
+      } else if (roll < 0.72) {
+        // High Flame Archway (Slide under)
+        lastHadGap = false;
+        const fullSpan = Math.random() < 0.58;
+        const lanes = fullSpan ? [0, 1, 2] : (Math.random() < 0.5 ? [0, 1] : [1, 2]);
+        const ob = buildHighArch(lanes, 0);
+        seg.dynamicGroup.add(ob.mesh);
+        seg.obstacles.push(ob);
+        const coinLane = lanes[Math.floor(Math.random() * lanes.length)];
+        addCoinLine(seg, coinLane, 4, 3.2, 2.0, 0);
+      } else {
+        // Full-Lane Stone Pillars (Switch lanes)
+        lastHadGap = false;
+        const openLane = Math.floor(Math.random() * 3);
+        [0, 1, 2].forEach(l => {
+          if (l !== openLane && (Math.random() < 0.75 || l === (openLane + 1) % 3)) {
+            const ob = buildFullPillar(l, 0);
+            seg.dynamicGroup.add(ob.mesh);
+            seg.obstacles.push(ob);
+          }
+        });
+        addCoinLine(seg, openLane, 4, 3.5, 2.1, 0);
+      }
+
+      if (Math.random() < 0.15 && seg.type !== 'gap') {
+        const puLane = Math.floor(Math.random() * 3);
+        addPowerUp(seg, puLane, -3.6);
+      }
+    }
+
+    for (let i = 0; i < POOL_SIZE; i++) {
+      segments.push(createTrackSegment(i));
+    }
+
+    function resetTrack() {
+      nextSegmentZ = 6;
+      segmentsSpawnedCount = 0;
+      lastHadGap = false;
+      state.turnSegment = null;
+      state.turnPromptActive = false;
+      for (let i = 0; i < segments.length; i++) {
+        configureSegment(segments[i], nextSegmentZ, i < 4, false);
+        nextSegmentZ -= SEGMENT_LEN;
+        segmentsSpawnedCount++;
+      }
+    }
+    resetTrack();
+
+    // =========================================================================
+    // UI ELEMENTS & HUD UPDATES
+    // =========================================================================
+    const elHud = document.getElementById('hud');
+    const elHudScore = document.getElementById('hud-score');
+    const elHudCoins = document.getElementById('hud-coins');
+    const elHudSpeed = document.getElementById('hud-speed');
+    const elHudBiome = document.getElementById('hud-biome');
+    const elPowerupHud = document.getElementById('powerup-hud');
+    const elMeterWrap = document.getElementById('meter-wrap');
+    const elMeterFill = document.getElementById('meter-fill');
+    const elMeterLabel = document.getElementById('meter-label');
+    const elBtnBoost = document.getElementById('btn-boost');
+    const elTurnPrompt = document.getElementById('turn-prompt');
+    const elBiomeToast = document.getElementById('biome-toast');
+    const elStumbleWarn = document.getElementById('stumble-warn');
+    const elCountdownOverlay = document.getElementById('countdown-overlay');
+    const elCountdownNum = document.getElementById('countdown-num');
+    const elTouchHint = document.getElementById('touch-hint');
+    const elOnscreenControls = document.getElementById('onscreen-controls');
+    const elFlash = document.getElementById('flash-overlay');
+
+    const elStartOverlay = document.getElementById('start-overlay');
+    const elPauseOverlay = document.getElementById('pause-overlay');
+    const elGameOverOverlay = document.getElementById('gameover-overlay');
+    const elShopOverlay = document.getElementById('shop-overlay');
+
+    const elMenuHigh = document.getElementById('menu-highscore');
+    const elMenuCoins = document.getElementById('menu-coins');
+    const elBtnMute = document.getElementById('btn-mute');
+    const elBtnMenuMute = document.getElementById('btn-menu-mute');
+
+    let biomeToastTimer = 0;
+    let countdownInterval = null;
+
+    function syncMuteUI() {
+      elBtnMute.textContent = sound.muted ? '🔇' : '🔊';
+      elBtnMenuMute.textContent = sound.muted ? 'Sound: OFF' : 'Sound: ON';
+    }
+
+    function syncMenuStats() {
+      elMenuHigh.textContent = Math.floor(saveData.highScore).toLocaleString();
+      elMenuCoins.textContent = saveData.totalCoins.toLocaleString();
+      document.getElementById('shop-coins').textContent = saveData.totalCoins.toLocaleString();
+    }
+
+    function syncMeterUI() {
+      const pct = Math.min(100, Math.round((state.meterCoins / METER_MAX_COINS) * 100));
+      elMeterFill.style.height = pct + '%';
+      const ready = state.meterCoins >= METER_MAX_COINS;
+      elBtnBoost.classList.toggle('ready', ready);
+      elMeterLabel.textContent = ready ? 'BOOST!' : pct + '%';
+    }
+
+    function showBiomeToast(name) {
+      elBiomeToast.textContent = name.toUpperCase();
+      elBiomeToast.classList.add('visible');
+      biomeToastTimer = 2.6;
+    }
+
+    function renderPowerupHUD() {
+      let html = '';
+      if (state.boostTimer > 0) {
+        const pct = Math.max(0, (state.boostTimer / state.boostMax) * 100);
+        html += `<div class="pu-pill glass"><span class="pu-icon">🔥</span><div class="pu-info"><div class="pu-top"><span style="color:#fde047">Relic Boost</span><span>${state.boostTimer.toFixed(1)}s</span></div><div class="pu-bar-bg"><div class="pu-bar-fill" style="width:${pct}%;background:#facc15"></div></div></div></div>`;
+      }
+      if (state.magnetTimer > 0) {
+        const pct = Math.max(0, (state.magnetTimer / state.magnetMax) * 100);
+        html += `<div class="pu-pill glass"><span class="pu-icon">🧲</span><div class="pu-info"><div class="pu-top"><span style="color:#7dd3fc">Magnet</span><span>${state.magnetTimer.toFixed(1)}s</span></div><div class="pu-bar-bg"><div class="pu-bar-fill" style="width:${pct}%;background:#38bdf8"></div></div></div></div>`;
+      }
+      if (state.shieldTimer > 0) {
+        const pct = Math.max(0, (state.shieldTimer / state.shieldMax) * 100);
+        html += `<div class="pu-pill glass"><span class="pu-icon">🛡️</span><div class="pu-info"><div class="pu-top"><span style="color:#6ee7b7">Shield</span><span>${state.shieldTimer.toFixed(1)}s</span></div><div class="pu-bar-bg"><div class="pu-bar-fill" style="width:${pct}%;background:#34d399"></div></div></div></div>`;
+      }
+      if (state.multTimer > 0) {
+        const pct = Math.max(0, (state.multTimer / state.multMax) * 100);
+        html += `<div class="pu-pill glass"><span class="pu-icon">⚡</span><div class="pu-info"><div class="pu-top"><span style="color:#d8b4fe">2x Score</span><span>${state.multTimer.toFixed(1)}s</span></div><div class="pu-bar-bg"><div class="pu-bar-fill" style="width:${pct}%;background:#c084fc"></div></div></div></div>`;
+      }
+      elPowerupHud.innerHTML = html;
+    }
+
+    // =========================================================================
+    // SHOP & UPGRADES LOGIC
+    // =========================================================================
+    const elShopFeedback = document.getElementById('shop-feedback');
+
+    function setShopMessage(msg, isError = false) {
+      elShopFeedback.textContent = msg;
+      elShopFeedback.style.color = isError ? '#fca5a5' : '#6ee7b7';
+    }
+
+    function renderShop() {
+      syncMenuStats();
+      const skinsEl = document.getElementById('shop-skins');
+      skinsEl.innerHTML = SKINS.map(skin => {
+        const owned = saveData.unlockedSkins.includes(skin.id);
+        const equipped = saveData.equippedSkin === skin.id;
+        const label = equipped ? 'Equipped' : (owned ? 'Equip' : `${skin.price} 🪙`);
+        return `
+          <div class="skin-card ${equipped ? 'equipped' : ''}" data-skin="${skin.id}">
+            <div class="skin-swatch" style="background:${skin.swatch}"></div>
+            <div class="skin-name">${skin.name}</div>
+            <div class="skin-price">${label}</div>
+          </div>
+        `;
+      }).join('');
+
+      skinsEl.querySelectorAll('.skin-card').forEach(card => {
+        card.addEventListener('click', () => {
+          sound.unlock();
+          const id = card.getAttribute('data-skin');
+          const skin = SKINS.find(s => s.id === id);
+          if (!skin) return;
+          if (saveData.unlockedSkins.includes(id)) {
+            saveData.equippedSkin = id;
+            writeSave(saveData);
+            applySkin(id);
+            sound.laneSwitch();
+            setShopMessage(`Equipped ${skin.name}!`);
+            renderShop();
+          } else if (saveData.totalCoins >= skin.price) {
+            saveData.totalCoins -= skin.price;
+            saveData.unlockedSkins.push(id);
+            saveData.equippedSkin = id;
+            writeSave(saveData);
+            applySkin(id);
+            sound.powerUp();
+            setShopMessage(`Unlocked & equipped ${skin.name}!`);
+            renderShop();
+          } else {
+            sound.crash();
+            setShopMessage(`Need ${skin.price - saveData.totalCoins} more coins for ${skin.name}.`, true);
+          }
+        });
+      });
+
+      const magDur = 6 + saveData.magnetLevel * 2;
+      const shdDur = 7.5 + saveData.shieldLevel * 2.5;
+      const magCost = saveData.magnetLevel * 45;
+      const shdCost = saveData.shieldLevel * 50;
+
+      const upgrades = [
+        { key: 'magnetLevel', icon: '🧲', title: 'Coin Magnet Duration', desc: `Current: ${magDur.toFixed(0)}s (+2s per level)`, level: saveData.magnetLevel, cost: magCost },
+        { key: 'shieldLevel', icon: '🛡️', title: 'Temple Shield Duration', desc: `Current: ${shdDur.toFixed(1)}s (+2.5s per level)`, level: saveData.shieldLevel, cost: shdCost }
+      ];
+
+      const upEl = document.getElementById('shop-upgrades');
+      upEl.innerHTML = upgrades.map(u => {
+        const pips = Array.from({ length: 5 }, (_, idx) => `<span class="pip ${idx < u.level ? 'filled' : ''}"></span>`).join('');
+        const isMax = u.level >= 5;
+        return `
+          <div class="upgrade-row">
+            <div class="upgrade-info">
+              <h4>${u.icon} ${u.title}</h4>
+              <p>${u.desc}</p>
+              <div class="pips">${pips}</div>
+            </div>
+            <button class="upgrade-btn" data-upgrade="${u.key}" data-cost="${u.cost}" ${isMax ? 'disabled' : ''}>
+              ${isMax ? 'MAX' : `${u.cost} 🪙`}
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      upEl.querySelectorAll('.upgrade-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          sound.unlock();
+          const key = btn.getAttribute('data-upgrade');
+          const cost = Number(btn.getAttribute('data-cost'));
+          if (saveData[key] >= 5) return;
+          if (saveData.totalCoins >= cost) {
+            saveData.totalCoins -= cost;
+            saveData[key] += 1;
+            writeSave(saveData);
+            sound.powerUp();
+            setShopMessage('Upgrade purchased!');
+            renderShop();
+          } else {
+            sound.crash();
+            setShopMessage(`Need ${cost - saveData.totalCoins} more coins.`, true);
+          }
+        });
+      });
+    }
+
+    function openShop(fromOverlayId) {
+      state.returnOverlay = fromOverlayId;
+      document.getElementById(fromOverlayId).classList.add('hidden');
+      elShopFeedback.textContent = '';
+      renderShop();
+      elShopOverlay.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // GAME LIFECYCLE & 3-2-1 COUNTDOWN RESUME
+    // =========================================================================
+    function startGame() {
+      sound.unlock();
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+      elCountdownOverlay.classList.add('hidden');
+
+      state.mode = 'playing';
+      state.score = 0;
+      state.distance = 0;
+      state.runCoins = 0;
+      state.meterCoins = 0;
+      state.speed = BASE_SPEED;
+      state.speedMult = 1.0;
+      state.biomeIndex = 0;
+      state.nextTurnScore = 500;
+
+      state.lane = 1;
+      state.playerX = 0;
+      state.playerY = 0;
+      state.vy = 0;
+      state.isJumping = false;
+      state.isSliding = false;
+      state.slideTimer = 0;
+      state.slideGraceTimer = 0;
+      state.slidePending = false;
+      state.slideHeld = false;
+      state.coyoteTimer = 0;
+      state.jumpBufferTimer = 0;
+      state.turnBufferDir = 0;
+      state.turnBufferTimer = 0;
+      state.invulnTimer = 0;
+      state.crashFall = false;
+
+      state.turnAnimTimer = 0;
+      state.turnAnimDir = 0;
+      worldGroup.rotation.y = 0;
+
+      state.magnetTimer = 0;
+      state.shieldTimer = 0;
+      state.multTimer = 0;
+      state.boostTimer = 0;
+
+      // Demon monkeys start right behind you like real Temple Run!
+      state.stumbleTimer = 0;
+      state.chaserDist = 3.2;
+      state.chaserTargetDist = 14.5;
+      state.shakeTimer = 0.25;
+      state.shakeIntensity = 0.16;
+
+      player.position.set(0, 0, 0);
+      player.rotation.set(0, 0, 0);
+      player.userData.bodyPivot.position.set(0, 0, 0);
+      player.userData.bodyPivot.scale.set(1, 1, 1);
+      player.userData.bodyPivot.rotation.set(0, 0, 0);
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      container.focus();
+
+      resetTrack();
+      applyBiomeImmediate(0);
+      sound.monkeyScreech();
+
+      elStartOverlay.classList.add('hidden');
+      elPauseOverlay.classList.add('hidden');
+      elGameOverOverlay.classList.add('hidden');
+      elShopOverlay.classList.add('hidden');
+      elHud.classList.remove('hidden');
+      elMeterWrap.classList.remove('hidden');
+      elTouchHint.classList.remove('hidden');
+      elOnscreenControls.classList.remove('hidden');
+      elTurnPrompt.classList.remove('visible');
+      elStumbleWarn.classList.remove('visible');
+      syncMeterUI();
+      renderPowerupHUD();
+      showBiomeToast(BIOMES[0].name);
+    }
+
+    function pauseGame() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'paused';
+      elPauseOverlay.classList.remove('hidden');
+    }
+
+    function resumeGame() {
+      if (state.mode !== 'paused') return;
+      elPauseOverlay.classList.add('hidden');
+      state.mode = 'countdown';
+      let count = 3;
+      elCountdownNum.textContent = String(count);
+      elCountdownOverlay.classList.remove('hidden');
+      sound.countdownBeep(false);
+
+      if (countdownInterval) clearInterval(countdownInterval);
+      countdownInterval = setInterval(() => {
+        count--;
+        if (count > 0) {
+          elCountdownNum.textContent = String(count);
+          sound.countdownBeep(false);
+        } else {
+          clearInterval(countdownInterval);
+          countdownInterval = null;
+          elCountdownOverlay.classList.add('hidden');
+          sound.countdownBeep(true);
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+          container.focus();
+          lastTime = performance.now();
+          state.mode = 'playing';
+        }
+      }, 650);
+    }
+
+    function goToMenu() {
+      if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+      elCountdownOverlay.classList.add('hidden');
+      state.mode = 'menu';
+      elHud.classList.add('hidden');
+      elMeterWrap.classList.add('hidden');
+      elTouchHint.classList.add('hidden');
+      elOnscreenControls.classList.add('hidden');
+      elPauseOverlay.classList.add('hidden');
+      elGameOverOverlay.classList.add('hidden');
+      elShopOverlay.classList.add('hidden');
+      elTurnPrompt.classList.remove('visible');
+      elStumbleWarn.classList.remove('visible');
+      elPowerupHud.innerHTML = '';
+      syncMenuStats();
+      elStartOverlay.classList.remove('hidden');
+      resetTrack();
+      applyBiomeImmediate(0);
+      player.position.set(0, 0, 0);
+      player.rotation.set(0, 0, 0);
+      player.userData.bodyPivot.rotation.set(0, 0, 0);
+      player.userData.bodyPivot.scale.set(1, 1, 1);
+      worldGroup.rotation.y = 0;
+    }
+
+    function activateBoost() {
+      if (state.mode !== 'playing' || state.meterCoins < METER_MAX_COINS) return;
+      state.meterCoins = 0;
+      state.boostTimer = state.boostMax;
+      state.invulnTimer = state.boostMax + 0.6;
+      state.stumbleTimer = 0;
+      state.chaserTargetDist = 15.0;
+      elStumbleWarn.classList.remove('visible');
+      sound.boostRoar();
+      spawnParticles(state.playerX, state.playerY + 1.1, 0, 0xfacc15, 22, 6, -8);
+      syncMeterUI();
+      renderPowerupHUD();
+    }
+
+    function triggerStumble() {
+      if (state.invulnTimer > 0 || state.boostTimer > 0) return;
+      if (state.stumbleTimer > 0) {
+        // Stumbled twice while Demon Monkeys were right behind -> caught!
+        triggerCrash('Caught by the Evil Demon Monkeys!', false);
+        return;
+      }
+      state.stumbleTimer = 5.5;
+      state.chaserDist = 3.2;
+      state.shakeTimer = 0.25;
+      state.shakeIntensity = 0.26;
+      sound.stumble();
+      spawnParticles(state.playerX, 0.4, 0, 0xd6d3d1, 10, 4, -12);
+      elStumbleWarn.classList.add('visible');
+    }
+
+    function triggerCrash(reasonText, isFall = false) {
+      sound.crash();
+      state.mode = 'gameover';
+      state.crashFall = isFall;
+      state.shakeTimer = 0.48;
+      state.shakeIntensity = 0.55;
+      spawnParticles(state.playerX, Math.max(0.8, state.playerY + 1), 0, 0xff6b35, 24, 8, -16);
+      spawnParticles(state.playerX, Math.max(0.8, state.playerY + 1), 0, 0xd6d3d1, 16, 6, -14);
+
+      elFlash.style.opacity = '1';
+      setTimeout(() => { elFlash.style.opacity = '0'; }, 180);
+
+      const finalScore = Math.floor(state.score);
+      const isNewHigh = finalScore > saveData.highScore;
+      if (isNewHigh) saveData.highScore = finalScore;
+      saveData.totalCoins += state.runCoins;
+      writeSave(saveData);
+
+      document.getElementById('go-score').textContent = finalScore.toLocaleString();
+      document.getElementById('go-coins').textContent = state.runCoins.toLocaleString();
+      document.getElementById('go-highscore').textContent = Math.floor(saveData.highScore).toLocaleString();
+      document.getElementById('go-biome').textContent = BIOMES[state.biomeIndex].short;
+      document.getElementById('gameover-reason').textContent = reasonText;
+      document.getElementById('new-record-badge').classList.toggle('hidden', !isNewHigh);
+
+      elTurnPrompt.classList.remove('visible');
+      elStumbleWarn.classList.remove('visible');
+      elTouchHint.classList.add('hidden');
+      elOnscreenControls.classList.add('hidden');
+      elMeterWrap.classList.add('hidden');
+      setTimeout(() => {
+        if (state.mode === 'gameover') {
+          elGameOverOverlay.classList.remove('hidden');
+        }
+      }, 420);
+    }
+
+    function handleObstacleHit(reasonText) {
+      if (state.invulnTimer > 0 || state.boostTimer > 0) return;
+      if (state.shieldTimer > 0) {
+        state.shieldTimer = 0;
+        state.invulnTimer = 1.25;
+        state.shakeTimer = 0.28;
+        state.shakeIntensity = 0.35;
+        state.chaserDist = 4.2;
+        state.stumbleTimer = 4.5;
+        elStumbleWarn.classList.add('visible');
+        sound.shieldBreak();
+        spawnParticles(state.playerX, state.playerY + 1.1, 0, 0x34d399, 22, 7, -10);
+        renderPowerupHUD();
+        return;
+      }
+      triggerCrash(reasonText, false);
+    }
+
+    // =========================================================================
+    // INPUT HANDLING (With Jump Buffering, Turn Buffering & Edge Stumble)
+    // =========================================================================
+    function executeTurn90(dir) {
+      if (!state.turnSegment || state.turnSegment.turnCompleted) return;
+      state.turnSegment.turnCompleted = true;
+      state.turnPromptActive = false;
+      state.turnBufferDir = 0;
+      state.turnBufferTimer = 0;
+      elTurnPrompt.classList.remove('visible');
+
+      state.turnAnimDir = dir;
+      state.turnAnimTimer = 0.34;
+      state.lane = 1;
+      state.score += 50 * (state.multTimer > 0 ? 2 : 1);
+      sound.turn90();
+      spawnParticles(state.playerX, 0.4, 0, 0xfacc15, 16, 5.5, -10);
+
+      const seg = state.turnSegment;
+      seg.turnGroup.visible = false;
+      seg.wallL.visible = true;
+      seg.wallR.visible = true;
+      state.turnSegment = null;
+    }
+
+    function moveLeft() {
+      if (state.mode !== 'playing') return;
+      if (state.turnPromptActive && state.turnSegment) {
+        executeTurn90(-1);
+        return;
+      }
+      state.turnBufferDir = -1;
+      state.turnBufferTimer = 0.35;
+      if (state.lane > 0) {
+        state.lane--;
+        sound.laneSwitch();
+      } else {
+        // Gentle edge bump feedback without unfair instant death
+        state.shakeTimer = Math.max(state.shakeTimer, 0.1);
+        state.shakeIntensity = Math.max(state.shakeIntensity, 0.1);
+        spawnParticles(state.playerX - 0.5, state.playerY + 0.8, 0, 0xd6d3d1, 5, 2.5, -10);
+      }
+    }
+
+    function moveRight() {
+      if (state.mode !== 'playing') return;
+      if (state.turnPromptActive && state.turnSegment) {
+        executeTurn90(1);
+        return;
+      }
+      state.turnBufferDir = 1;
+      state.turnBufferTimer = 0.35;
+      if (state.lane < 2) {
+        state.lane++;
+        sound.laneSwitch();
+      } else {
+        state.shakeTimer = Math.max(state.shakeTimer, 0.1);
+        state.shakeIntensity = Math.max(state.shakeIntensity, 0.1);
+        spawnParticles(state.playerX + 0.5, state.playerY + 0.8, 0, 0xd6d3d1, 5, 2.5, -10);
+      }
+    }
+
+    function doJump() {
+      if (state.mode !== 'playing') return;
+      if ((!state.isJumping && state.playerY <= 0.14) || state.coyoteTimer > 0) {
+        state.isJumping = true;
+        state.isSliding = false;
+        state.slideTimer = 0;
+        state.slidePending = false;
+        state.coyoteTimer = 0;
+        state.jumpBufferTimer = 0;
+        state.vy = JUMP_VEL;
+        sound.jump();
+        spawnParticles(state.playerX, 0.15, 0, 0xd6d3d1, 9, 3.4, -10);
+      } else {
+        // Buffer jump if pressed just before landing
+        state.jumpBufferTimer = 0.24;
+      }
+    }
+
+    function doSlide() {
+      if (state.mode !== 'playing') return;
+      if (state.isJumping || state.playerY > 0.15) {
+        // Fast-fall slam straight into a full ground slide upon landing!
+        state.vy = Math.min(state.vy, -36);
+        state.slidePending = true;
+        state.isSliding = true;
+        state.slideTimer = 0.9;
+        sound.slide();
+      } else {
+        state.isSliding = true;
+        state.slideTimer = 0.9;
+        state.slideGraceTimer = 0.14;
+        state.slidePending = false;
+        sound.slide();
+        spawnParticles(state.playerX, 0.14, 0.35, 0xcabca4, 10, 3.2, -8);
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      const key = (e.key || '').toLowerCase();
+      const code = e.code || '';
+      if (key === 'arrowdown' || key === 's' || code === 'ArrowDown' || code === 'KeyS') {
+        e.preventDefault();
+        state.slideHeld = true;
+        if (!e.repeat) doSlide();
+        return;
+      }
+      if (e.repeat) return;
+      if (key === 'arrowleft' || key === 'a' || code === 'ArrowLeft' || code === 'KeyA') {
+        e.preventDefault();
+        moveLeft();
+      } else if (key === 'arrowright' || key === 'd' || code === 'ArrowRight' || code === 'KeyD') {
+        e.preventDefault();
+        moveRight();
+      } else if (key === 'arrowup' || key === 'w' || key === ' ' || code === 'ArrowUp' || code === 'KeyW' || code === 'Space') {
+        e.preventDefault();
+        if (state.mode === 'playing') doJump();
+      } else if (key === 'e' || key === 'shift' || code === 'KeyE' || code === 'ShiftLeft' || code === 'ShiftRight') {
+        if (state.mode === 'playing') activateBoost();
+      } else if (key === 'escape' || key === 'p' || code === 'Escape' || code === 'KeyP') {
+        if (state.mode === 'playing') pauseGame();
+        else if (state.mode === 'paused') resumeGame();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const key = (e.key || '').toLowerCase();
+      const code = e.code || '';
+      if (key === 'arrowdown' || key === 's' || code === 'ArrowDown' || code === 'KeyS') {
+        state.slideHeld = false;
+      }
+    });
+
+    // Wire On-Screen Controls Pad (mouse & touch instant response)
+    function bindPadButton(id, action, isSlideBtn = false) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      const fire = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        btn.classList.add('active');
+        if (isSlideBtn) state.slideHeld = true;
+        action();
+      };
+      const release = () => {
+        btn.classList.remove('active');
+        if (isSlideBtn) state.slideHeld = false;
+      };
+      btn.addEventListener('pointerdown', fire);
+      btn.addEventListener('pointerup', release);
+      btn.addEventListener('pointerleave', release);
+      btn.addEventListener('pointercancel', release);
+    }
+    bindPadButton('pad-left', moveLeft);
+    bindPadButton('pad-right', moveRight);
+    bindPadButton('pad-jump', doJump);
+    bindPadButton('pad-slide', doSlide, true);
+
+    // Touch swipe controls
+    let touchStartX = 0, touchStartY = 0, touchActive = false;
+    window.addEventListener('touchstart', (e) => {
+      if (state.mode !== 'playing' || e.target.closest('button')) return;
+      const t = e.changedTouches[0];
+      touchStartX = t.clientX;
+      touchStartY = t.clientY;
+      touchActive = true;
+    }, { passive: true });
+
+    window.addEventListener('touchend', (e) => {
+      if (!touchActive || state.mode !== 'playing') return;
+      touchActive = false;
+      const t = e.changedTouches[0];
+      const dx = t.clientX - touchStartX;
+      const dy = t.clientY - touchStartY;
+      if (Math.hypot(dx, dy) < 24) return;
+      if (Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) moveLeft();
+        else moveRight();
+      } else {
+        if (dy < 0) doJump();
+        else doSlide();
+      }
+    }, { passive: true });
+
+    // UI Button bindings
+    document.getElementById('btn-play').addEventListener('click', startGame);
+    document.getElementById('btn-play-again').addEventListener('click', startGame);
+    document.getElementById('btn-pause').addEventListener('click', pauseGame);
+    document.getElementById('btn-resume').addEventListener('click', resumeGame);
+    document.getElementById('btn-pause-restart').addEventListener('click', startGame);
+    document.getElementById('btn-pause-menu').addEventListener('click', goToMenu);
+    document.getElementById('btn-go-menu').addEventListener('click', goToMenu);
+    elBtnBoost.addEventListener('click', activateBoost);
+
+    document.getElementById('btn-open-shop').addEventListener('click', () => {
+      sound.unlock();
+      openShop('start-overlay');
+    });
+    document.getElementById('btn-go-shop').addEventListener('click', () => {
+      sound.unlock();
+      openShop('gameover-overlay');
+    });
+    document.getElementById('btn-close-shop').addEventListener('click', () => {
+      elShopOverlay.classList.add('hidden');
+      syncMenuStats();
+      document.getElementById(state.returnOverlay).classList.remove('hidden');
+    });
+
+    function toggleMute() {
+      sound.unlock();
+      sound.setMuted(!sound.muted);
+      syncMuteUI();
+    }
+    elBtnMute.addEventListener('click', toggleMute);
+    elBtnMenuMute.addEventListener('click', toggleMute);
+
+    // =========================================================================
+    // BIOME TRANSITIONS (Sky Dome + Fog + Stone + Clouds)
+    // =========================================================================
+    function applyBiomeImmediate(idx) {
+      const b = BIOMES[idx];
+      skyMat.map = b.skyTex;
+      skyMat.needsUpdate = true;
+      scene.background.copy(b.sky);
+      scene.fog.color.copy(b.fog);
+      scene.fog.density = b.fogDensity;
+      dirLight.color.copy(b.sun);
+      hemiLight.color.copy(b.hemiSky);
+      hemiLight.groundColor.copy(b.hemiGround);
+      matStone.color.copy(b.stone);
+      matTrim.color.copy(b.trim);
+      matPillar.color.copy(b.pillar);
+      playerTorch.color.copy(b.torch);
+      matTorchFlame.color.copy(b.torch);
+      matCloud.color.copy(b.cloud);
+      elHudBiome.textContent = b.short;
+      elHudBiome.style.color = b.badgeColor;
+    }
+
+    function updateBiomeTransition(dt) {
+      const targetIdx = Math.floor(state.score / 1000) % BIOMES.length;
+      if (targetIdx !== state.biomeIndex) {
+        state.biomeIndex = targetIdx;
+        const b = BIOMES[targetIdx];
+        skyMat.map = b.skyTex;
+        skyMat.needsUpdate = true;
+        elHudBiome.textContent = b.short;
+        elHudBiome.style.color = b.badgeColor;
+        showBiomeToast(b.name);
+        sound.powerUp();
+      }
+      const b = BIOMES[state.biomeIndex];
+      const k = Math.min(1, dt * 1.4);
+      scene.background.lerp(b.sky, k);
+      scene.fog.color.lerp(b.fog, k);
+      scene.fog.density += (b.fogDensity - scene.fog.density) * k;
+      dirLight.color.lerp(b.sun, k);
+      hemiLight.color.lerp(b.hemiSky, k);
+      hemiLight.groundColor.lerp(b.hemiGround, k);
+      matStone.color.lerp(b.stone, k);
+      matTrim.color.lerp(b.trim, k);
+      matPillar.color.lerp(b.pillar, k);
+      playerTorch.color.lerp(b.torch, k);
+      matTorchFlame.color.lerp(b.torch, k);
+      matCloud.color.lerp(b.cloud, k);
+    }
+
+    // =========================================================================
+    // MAIN GAME LOOP
+    // =========================================================================
+    let lastTime = performance.now();
+    let hudPuTick = 0;
+
+    function updatePlaying(dt, nowSec) {
+      // Dynamic speed + Relic Boost surge
+      const baseTarget = Math.min(MAX_SPEED, BASE_SPEED + state.distance * 0.0085);
+      const effectiveSpeed = state.boostTimer > 0 ? Math.min(MAX_SPEED + 16, baseTarget * 1.65) : baseTarget;
+      state.speed += (effectiveSpeed - state.speed) * Math.min(1, dt * 6);
+      state.distance += state.speed * dt;
+      state.speedMult = state.speed / BASE_SPEED;
+
+      const scoreGain = state.speed * dt * 0.55 * (state.multTimer > 0 ? 2 : 1) * (state.boostTimer > 0 ? 1.5 : 1);
+      state.score += scoreGain;
+
+      // Subtle tribal drum pulse synced to speed
+      state.drumTimer += dt * state.speedMult;
+      if (state.drumTimer >= 0.21) {
+        state.drumTimer = 0;
+        sound.tribalPulse();
+      }
+
+      updateBiomeTransition(dt);
+
+      // Drift abyss clouds
+      for (let i = 0; i < mistClouds.length; i++) {
+        mistClouds[i].position.z += state.speed * dt * 0.32;
+        if (mistClouds[i].position.z > 25) mistClouds[i].position.z -= 216;
+      }
+
+      // Power-up & buffer timers
+      let puChanged = false;
+      if (state.boostTimer > 0) { state.boostTimer = Math.max(0, state.boostTimer - dt); puChanged = true; }
+      if (state.magnetTimer > 0) { state.magnetTimer = Math.max(0, state.magnetTimer - dt); puChanged = true; }
+      if (state.shieldTimer > 0) { state.shieldTimer = Math.max(0, state.shieldTimer - dt); puChanged = true; }
+      if (state.multTimer > 0) { state.multTimer = Math.max(0, state.multTimer - dt); puChanged = true; }
+      if (state.invulnTimer > 0) state.invulnTimer = Math.max(0, state.invulnTimer - dt);
+      if (state.jumpBufferTimer > 0) state.jumpBufferTimer = Math.max(0, state.jumpBufferTimer - dt);
+      if (state.turnBufferTimer > 0) state.turnBufferTimer = Math.max(0, state.turnBufferTimer - dt);
+
+      if (state.stumbleTimer > 0) {
+        state.stumbleTimer = Math.max(0, state.stumbleTimer - dt);
+        if (state.stumbleTimer <= 0) elStumbleWarn.classList.remove('visible');
+      }
+
+      hudPuTick += dt;
+      if (puChanged || hudPuTick > 0.12) {
+        hudPuTick = 0;
+        renderPowerupHUD();
+      }
+
+      // Smooth 90° turn animation sweep
+      if (state.turnAnimTimer > 0) {
+        state.turnAnimTimer = Math.max(0, state.turnAnimTimer - dt);
+        const t = state.turnAnimTimer / 0.34;
+        worldGroup.rotation.y = state.turnAnimDir * (Math.PI * 0.42) * (t * t);
+      } else {
+        worldGroup.rotation.y *= 0.82;
+      }
+
+      // Lane lerp + crisp dt-normalized athletic banking
+      const targetX = LANE_X[state.lane];
+      const prevX = state.playerX;
+      state.playerX += (targetX - state.playerX) * Math.min(1, dt * 19);
+      const bank = ((prevX - state.playerX) / Math.max(0.008, dt)) * 0.038;
+
+      if (state.coyoteTimer > 0) state.coyoteTimer = Math.max(0, state.coyoteTimer - dt);
+      if (state.slideGraceTimer > 0) state.slideGraceTimer = Math.max(0, state.slideGraceTimer - dt);
+
+      // Jump, Gravity, Fast-Fall into Slide & Buffered Jump on landing
+      if (state.isJumping || state.playerY > 0) {
+        state.vy += GRAVITY * dt;
+        state.playerY += state.vy * dt;
+        if (state.playerY <= 0) {
+          state.playerY = 0;
+          state.vy = 0;
+          state.isJumping = false;
+          spawnParticles(state.playerX, 0.1, 0, 0xd6d3d1, 9, 3.2, -10);
+          if (state.slidePending || state.slideHeld) {
+            state.slidePending = false;
+            state.isSliding = true;
+            state.slideTimer = 0.9;
+            state.slideGraceTimer = 0.14;
+          } else if (state.jumpBufferTimer > 0) {
+            doJump();
+          }
+        }
+      } else {
+        state.coyoteTimer = 0.12;
+      }
+
+      if (state.isSliding) {
+        // Don't burn ground slide duration while still fast-falling in mid-air
+        if (!state.isJumping) {
+          state.slideTimer -= dt;
+          state.slideDustTimer += dt;
+          if (state.slideDustTimer > 0.055) {
+            state.slideDustTimer = 0;
+            spawnParticles(state.playerX, 0.12, 0.55, 0xc7b99e, 3, 2.0, -7);
+          }
+          if (state.slideTimer <= 0) {
+            if (state.slideHeld) {
+              state.slideTimer = 0.25; // Allow holding S/Down to stay low under long hazards
+            } else {
+              state.isSliding = false;
+              state.slideGraceTimer = 0.14;
+            }
+          }
+        }
+      }
+
+      // Articulated Explorer animation
+      player.position.set(state.playerX, state.playerY, 0);
+      const u = player.userData;
+      state.runCycle += dt * state.speed * 0.64;
+
+      // Ground contact shadow shrinks slightly as player jumps higher
+      u.shadowDisc.position.set(state.playerX, 0.04, 0);
+      const shadowScale = Math.max(0.35, 1 - state.playerY * 0.16);
+      u.shadowDisc.scale.setScalar(shadowScale);
+      u.shadowDisc.visible = true;
+
+      // Flutter scarf
+      u.scarf.rotation.x = 0.25 + Math.sin(nowSec * 18) * 0.18;
+      u.idol.rotation.y += dt * 3;
+
+      if (state.isSliding) {
+        // TRUE Temple Run feet-first baseball slide (leans BACK +X, stays cleanly ABOVE the stone deck!)
+        u.bodyPivot.position.y += (0.28 - u.bodyPivot.position.y) * Math.min(1, dt * 24);
+        u.bodyPivot.scale.y += (0.95 - u.bodyPivot.scale.y) * Math.min(1, dt * 18);
+        u.bodyPivot.rotation.x += (1.16 - u.bodyPivot.rotation.x) * Math.min(1, dt * 22);
+        u.headGroup.rotation.x += (-0.75 - u.headGroup.rotation.x) * Math.min(1, dt * 20);
+        u.leftLeg.rotation.x = 0.25;
+        u.rightLeg.rotation.x = -0.38;
+        u.leftLeg.userData.knee.rotation.x = -0.15;
+        u.rightLeg.userData.knee.rotation.x = -1.05;
+        u.leftArm.rotation.x = -0.85;
+        u.rightArm.rotation.x = 0.45;
+      } else if (state.isJumping) {
+        u.bodyPivot.position.y += (0 - u.bodyPivot.position.y) * Math.min(1, dt * 18);
+        u.bodyPivot.scale.y += (1 - u.bodyPivot.scale.y) * Math.min(1, dt * 16);
+        u.bodyPivot.rotation.x += (-0.18 - u.bodyPivot.rotation.x) * Math.min(1, dt * 14);
+        u.headGroup.rotation.x += (0.12 - u.headGroup.rotation.x) * Math.min(1, dt * 14);
+        u.leftLeg.rotation.x = 0.82;
+        u.rightLeg.rotation.x = -0.58;
+        u.leftLeg.userData.knee.rotation.x = -0.95;
+        u.rightLeg.userData.knee.rotation.x = -0.35;
+        u.leftArm.rotation.x = -1.2;
+        u.rightArm.rotation.x = 0.78;
+      } else {
+        u.bodyPivot.position.y += (0 - u.bodyPivot.position.y) * Math.min(1, dt * 20);
+        u.bodyPivot.scale.y += (1 - u.bodyPivot.scale.y) * Math.min(1, dt * 18);
+        u.bodyPivot.rotation.x += (-0.16 - u.bodyPivot.rotation.x) * Math.min(1, dt * 14);
+        u.headGroup.rotation.x += (0.12 - u.headGroup.rotation.x) * Math.min(1, dt * 14);
+        const swing = Math.sin(state.runCycle);
+        u.leftLeg.rotation.x = swing * 0.98;
+        u.rightLeg.rotation.x = -swing * 0.98;
+        u.leftLeg.userData.knee.rotation.x = Math.min(0, -Math.cos(state.runCycle) * 0.85 - 0.15);
+        u.rightLeg.userData.knee.rotation.x = Math.min(0, Math.cos(state.runCycle) * 0.85 - 0.15);
+        u.leftArm.rotation.x = -swing * 0.92;
+        u.rightArm.rotation.x = swing * 0.92;
+        player.position.y += Math.abs(Math.cos(state.runCycle)) * 0.14;
+      }
+      u.bodyPivot.rotation.z = Math.max(-0.34, Math.min(0.34, bank));
+      u.bodyPivot.visible = (state.invulnTimer <= 0 || state.boostTimer > 0) || Math.floor(nowSec * 16) % 2 === 0;
+
+      u.shieldAura.visible = state.shieldTimer > 0;
+      u.shieldAura.rotation.y += dt * 2.2;
+      u.magnetAura.visible = state.magnetTimer > 0;
+      u.magnetAura.rotation.z += dt * 4.5;
+      u.boostAura.visible = state.boostTimer > 0;
+      u.boostAura.rotation.z += dt * 9;
+
+      // Demon Monkey Pack chaser position
+      const desiredChaser = state.stumbleTimer > 0 ? 3.5 : state.chaserTargetDist;
+      state.chaserDist += (desiredChaser - state.chaserDist) * Math.min(1, dt * 0.55);
+      chaserPack.position.set(
+        state.playerX * 0.72 + Math.sin(nowSec * 6.5) * 0.22,
+        Math.abs(Math.sin(nowSec * 10)) * 0.34,
+        state.chaserDist
+      );
+      [monkeyCenter, monkeyLeft, monkeyRight].forEach((mk, idx) => {
+        mk.userData.armL.rotation.x = -0.75 + Math.sin(nowSec * 11 + idx) * 0.55;
+        mk.userData.armR.rotation.x = -0.75 - Math.sin(nowSec * 11 + idx) * 0.55;
+      });
+      chaserPack.visible = state.chaserDist < 13.0;
+
+      // Move & recycle track segments
+      const moveZ = state.speed * dt;
+      let minZ = Infinity;
+      for (let i = 0; i < segments.length; i++) {
+        segments[i].z += moveZ;
+        segments[i].group.position.z = segments[i].z;
+        if (segments[i].z < minZ) minZ = segments[i].z;
+      }
+
+      for (let i = 0; i < segments.length; i++) {
+        const seg = segments[i];
+        const fScale = 0.85 + Math.sin(nowSec * 14 + i * 2.1) * 0.22;
+        seg.flameL.scale.setScalar(fScale);
+        seg.flameR.scale.setScalar(fScale);
+
+        if (seg.z > 18) {
+          const spawnZ = minZ - SEGMENT_LEN;
+          minZ = spawnZ;
+          let shouldTurn = false;
+          if (state.score >= state.nextTurnScore && !state.turnSegment) {
+            shouldTurn = true;
+            state.nextTurnScore += 500;
+          }
+          configureSegment(seg, spawnZ, false, shouldTurn);
+          segmentsSpawnedCount++;
+        }
+
+        // T-Junction Turn Zone check
+        if (seg.type === 'turn' && !seg.turnCompleted) {
+          if (seg.z > -12 && seg.z < 3.6) {
+            state.turnSegment = seg;
+            if (!state.turnPromptActive) {
+              state.turnPromptActive = true;
+              elTurnPrompt.classList.add('visible');
+            }
+            // Auto-turn safely during Relic Boost or buffered turn input
+            if (state.boostTimer > 0 && seg.z > -2.0) {
+              executeTurn90(Math.random() < 0.5 ? -1 : 1);
+            } else if (state.turnBufferTimer > 0 && state.turnBufferDir !== 0 && seg.z > -7.0) {
+              executeTurn90(state.turnBufferDir);
+            }
+          }
+          if (seg.z >= 3.6 && !seg.turnCompleted) {
+            state.turnPromptActive = false;
+            elTurnPrompt.classList.remove('visible');
+            if (state.shieldTimer > 0 || state.boostTimer > 0) {
+              executeTurn90(Math.random() < 0.5 ? -1 : 1);
+              if (state.boostTimer <= 0) handleObstacleHit('Missed Turn');
+            } else {
+              triggerCrash('Missed the 90° Temple Turn!', false);
+              return;
+            }
+          }
+        }
+
+        // Floor Gap collision check
+        if (seg.type === 'gap') {
+          if (Math.abs(seg.z) < 2.25) {
+            u.shadowDisc.visible = false;
+            if (state.playerY < 0.35) {
+              if (state.boostTimer > 0) {
+                state.vy = JUMP_VEL * 0.9;
+                state.isJumping = true;
+              } else if (state.shieldTimer > 0) {
+                state.vy = JUMP_VEL * 0.95;
+                state.isJumping = true;
+                handleObstacleHit('Broken Bridge');
+              } else {
+                triggerCrash('Fell into the Misty Abyss!', true);
+                return;
+              }
+            }
+          }
+        }
+
+        // Obstacles collision + flame flicker
+        for (let j = 0; j < seg.obstacles.length; j++) {
+          const ob = seg.obstacles[j];
+          if (ob.flameOuter) {
+            ob.flameOuter.scale.y = 0.85 + Math.sin(nowSec * 22 + j) * 0.25;
+          }
+          const worldZ = seg.z + ob.localZ;
+          if (Math.abs(worldZ) < 0.84) {
+            if (ob.kind === 'low') {
+              if (Math.abs(state.playerX - LANE_X[ob.lane]) < 0.95 && state.playerY < 0.95) {
+                handleObstacleHit('Tripped on a Temple Root!');
+                if (state.mode !== 'playing') return;
+              }
+            } else if (ob.kind === 'high') {
+              const inLane = ob.lanes.some(l => Math.abs(state.playerX - LANE_X[l]) < 1.05);
+              const ducked = state.isSliding || state.slideGraceTimer > 0;
+              if (inLane && !ducked && state.playerY < 2.6) {
+                handleObstacleHit('Scorched by a Flame Trap!');
+                if (state.mode !== 'playing') return;
+              }
+            } else if (ob.kind === 'pillar') {
+              if (Math.abs(state.playerX - LANE_X[ob.lane]) < 0.95) {
+                handleObstacleHit('Crashed into a Temple Monolith!');
+                if (state.mode !== 'playing') return;
+              }
+            }
+          }
+        }
+
+        // Diamond Coins update & Magnet pull
+        for (let j = 0; j < seg.coins.length; j++) {
+          const c = seg.coins[j];
+          if (c.collected) continue;
+          c.mesh.rotation.y += dt * 4.0;
+          const worldZ = seg.z + c.mesh.position.z;
+
+          if ((state.magnetTimer > 0 || state.boostTimer > 0) && worldZ > -15 && worldZ < 4) {
+            c.mesh.position.x += (state.playerX - c.mesh.position.x) * Math.min(1, dt * 13);
+            c.mesh.position.y += ((state.playerY + 1.0) - c.mesh.position.y) * Math.min(1, dt * 13);
+            c.mesh.position.z += (-seg.z - c.mesh.position.z) * Math.min(1, dt * 11);
+          }
+
+          const dx = c.mesh.position.x - state.playerX;
+          const dy = c.mesh.position.y - (state.playerY + 0.98);
+          const dz = seg.z + c.mesh.position.z;
+          if (dx * dx + dy * dy + dz * dz < 1.42) {
+            c.collected = true;
+            c.mesh.visible = false;
+            state.runCoins += c.value;
+            state.score += 10 * c.value * (state.multTimer > 0 ? 2 : 1);
+            if (state.boostTimer <= 0) {
+              state.meterCoins = Math.min(METER_MAX_COINS, state.meterCoins + c.value);
+              syncMeterUI();
+            }
+            sound.coin(c.value);
+            const sparkHex = c.value === 3 ? 0x38bdf8 : (c.value === 2 ? 0xf43f5e : 0xfacc15);
+            spawnParticles(state.playerX, state.playerY + 1.05, 0, sparkHex, 6, 3.8, -8);
+          }
+        }
+
+        // Power-Ups update & pickup
+        for (let j = 0; j < seg.powerups.length; j++) {
+          const pu = seg.powerups[j];
+          if (pu.collected) continue;
+          pu.mesh.rotation.y += dt * 2.8;
+          pu.mesh.position.y = 1.3 + Math.sin(nowSec * 4 + j) * 0.22;
+
+          const dx = pu.mesh.position.x - state.playerX;
+          const dy = pu.mesh.position.y - (state.playerY + 1.0);
+          const dz = seg.z + pu.mesh.position.z;
+          if (dx * dx + dy * dy + dz * dz < 1.8) {
+            pu.collected = true;
+            pu.mesh.visible = false;
+            sound.powerUp();
+            if (pu.kind === 'magnet') {
+              state.magnetMax = 6 + saveData.magnetLevel * 2;
+              state.magnetTimer = state.magnetMax;
+              spawnParticles(state.playerX, state.playerY + 1.1, 0, 0x38bdf8, 14, 5, -6);
+            } else if (pu.kind === 'shield') {
+              state.shieldMax = 7.5 + saveData.shieldLevel * 2.5;
+              state.shieldTimer = state.shieldMax;
+              spawnParticles(state.playerX, state.playerY + 1.1, 0, 0x34d399, 14, 5, -6);
+            } else if (pu.kind === 'mult') {
+              state.multMax = 10;
+              state.multTimer = 10;
+              spawnParticles(state.playerX, state.playerY + 1.1, 0, 0xc084fc, 14, 5, -6);
+            }
+            renderPowerupHUD();
+          }
+        }
+      }
+
+      playerTorch.position.set(state.playerX, state.playerY + 3.2, -1.5);
+      playerTorch.intensity = 1.35 + Math.sin(nowSec * 13) * 0.16;
+
+      // Heroic Temple Run close-follow camera + smooth slide dip + boost FOV surge
+      const slideDip = state.isSliding ? -0.95 : 0;
+      state.camX += (state.playerX * 0.72 - state.camX) * Math.min(1, dt * 9.5);
+      state.camY += ((4.15 + state.playerY * 0.44 + slideDip) - state.camY) * Math.min(1, dt * 9.5);
+      const targetFov = 64 + (state.speedMult - 1) * 10 + (state.boostTimer > 0 ? 11 : 0);
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5);
+      camera.updateProjectionMatrix();
+
+      let sx = 0, sy = 0;
+      if (state.shakeTimer > 0) {
+        state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+        sx = (Math.random() - 0.5) * state.shakeIntensity;
+        sy = (Math.random() - 0.5) * state.shakeIntensity;
+      }
+      camera.position.set(state.camX + sx, state.camY + sy, 6.75);
+      camera.lookAt(state.camX * 0.55, (state.isSliding ? 1.15 : 1.75) + state.playerY * 0.25, -11);
+
+      elHudScore.textContent = Math.floor(state.score).toLocaleString();
+      elHudCoins.textContent = state.runCoins.toLocaleString();
+      elHudSpeed.textContent = state.speedMult.toFixed(1) + 'x';
+    }
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      const nowSec = now * 0.001;
+
+      if (biomeToastTimer > 0) {
+        biomeToastTimer -= dt;
+        if (biomeToastTimer <= 0) elBiomeToast.classList.remove('visible');
+      }
+
+      if (state.mode === 'playing') {
+        updatePlaying(dt, nowSec);
+      } else if (state.mode === 'menu') {
+        // Frame the explorer heroically ABOVE the bottom-docked Start Card!
+        state.menuAngle += dt * 0.24;
+        player.position.set(0, 0, -2.2);
+        player.userData.bodyPivot.position.y = 0;
+        player.userData.bodyPivot.rotation.set(0, 0, 0);
+        player.userData.headGroup.rotation.set(0, 0, 0);
+        camera.position.set(Math.sin(state.menuAngle) * 2.4, 3.25, 3.6 + Math.cos(state.menuAngle) * 0.4);
+        camera.lookAt(0, 0.65, -7);
+        player.userData.leftArm.rotation.x = Math.sin(nowSec * 2.4) * 0.14;
+        player.userData.rightArm.rotation.x = -Math.sin(nowSec * 2.4) * 0.14;
+        player.userData.scarf.rotation.x = 0.25 + Math.sin(nowSec * 5.5) * 0.12;
+        player.userData.shadowDisc.position.set(0, 0.04, -2.2);
+        player.userData.shadowDisc.visible = true;
+        chaserPack.visible = false;
+      } else if (state.mode === 'gameover') {
+        if (state.crashFall && player.position.y > -12) {
+          player.position.y -= dt * 16;
+          player.userData.bodyPivot.rotation.x += dt * 4.5;
+        }
+        if (state.shakeTimer > 0) {
+          state.shakeTimer = Math.max(0, state.shakeTimer - dt);
+          const sx = (Math.random() - 0.5) * state.shakeIntensity;
+          const sy = (Math.random() - 0.5) * state.shakeIntensity;
+          camera.position.set(state.camX + sx, state.camY + sy, 8.6);
+        }
+      }
+
+      updateParticles(dt);
+      renderer.render(scene, camera);
+    }
+
+    function onResize() {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    }
+    window.addEventListener('resize', onResize);
+
+    window.onload = function () {
+      syncMuteUI();
+      syncMenuStats();
+      syncMeterUI();
+      onResize();
+      lastTime = performance.now();
+      requestAnimationFrame(animate);
+    };
+  })();
+  </script>
+</body>
+</html>
